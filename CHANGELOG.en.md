@@ -7,6 +7,10 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 ## [Unreleased]
 
 ### Added
+- **Milestone 4 — Ephemeral Secure Lifecycle Orchestrator**:
+  - `src/raol/core/errors.py`: `LifecycleExecutionError(RuntimeError)` (never contains passphrase) and `LifecycleTeardownError(RuntimeError)` storing `errors: tuple[tuple[str, Exception], ...]`.
+  - `src/raol/core/lifecycle.py` & `src/raol/core/__init__.py`: `LifecycleResult` (`@dataclass(frozen=True, slots=True)`) and `SecureLifecycleManager` orchestrating all 6 Protocols (`luks`, `mount`, `firewall`, `hypervisor`, `runtime`, `cleanup`), zeroizing `passphrase` immediately after `open_volume`, installing temporary `SIGINT`/`SIGTERM` handlers on the main thread and restoring them in `finally`, and executing non-short-circuiting reverse teardown (`runtime.terminate` → `hypervisor.stop` → `firewall.remove` → `drop_page_caches` → `unmount` → `close_volume` → `zeroize_buffer`).
+  - `tests/unit/test_lifecycle_manager.py`: TDD unit tests using Fake/Spy adapters verifying happy paths (`KVM_WINAPPS`, `WINE_BOTTLES`, `PROTON_LUTRIS`), partial rollback, non-short-circuiting teardown, `KeyboardInterrupt` signal handler restoration, and zero passphrase leakage.
 - **Milestone 3 — LUKS Adapter, Command Runner & RAM Zeroization**:
   - `src/raol/adapters/errors.py` & `src/raol/adapters/command.py`: `AdapterExecutionError(RuntimeError)`, `CommandResult`, `CommandRunnerProtocol`, and `SubprocessCommandRunner` (`shell=False`, `capture_output=True`, `check=False`, without leaking sensitive input).
   - `src/raol/adapters/luks.py`: `CryptsetupLuksAdapter` conforming to `LuksAdapterProtocol` (`open_volume`, `close_volume`), passing `bytearray` passphrases exclusively via `stdin` `--key-file=-` and validating `mapper_name`.
@@ -30,6 +34,7 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 - `CHANGELOG.md` and `CHANGELOG.en.md` to record all project changes.
 
 ### Changed
+- Synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` with `SecureLifecycleManager` and Milestone 4 error types.
 - Updated `src/raol/core/protocols.py` (`LuksAdapterProtocol.open_volume`/`close_volume` and `CleanupAdapterProtocol.zeroize_buffer`/`drop_page_caches`) and synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` for Milestone 3.
 - Synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` with Milestone 2 isolation generators.
 - Synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` with Milestone 1 domain models and system protocols.
