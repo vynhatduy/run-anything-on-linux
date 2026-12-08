@@ -21,11 +21,15 @@ from raol.core import (
     EnvironmentProbeProtocol,
     LifecycleResult,
     SecureLifecycleManager,
+    SnapshotError,
     build_default_profile,
+    create_snapshot,
     doctor_report_to_dict,
     format_doctor_report,
+    list_snapshots,
     load_app_profile,
     render_profile_toml,
+    restore_snapshot,
     run_doctor,
 )
 from raol.core.generators import generate_desktop_entry
@@ -146,6 +150,56 @@ def build_parser() -> argparse.ArgumentParser:
         "--force",
         action="store_true",
         help="Overwrite output file if it already exists",
+    )
+
+    snapshot_parser = subparsers.add_parser(
+        "snapshot",
+        help="Create, list, and restore encrypted application snapshots",
+    )
+    snapshot_subparsers = snapshot_parser.add_subparsers(dest="snapshot_command")
+
+    snap_create_parser = snapshot_subparsers.add_parser(
+        "create",
+        help="Create a compressed snapshot archive from a profile and its LUKS image",
+    )
+    snap_create_parser.add_argument("profile", help="Path to TOML profile file")
+    snap_create_parser.add_argument(
+        "--output-dir",
+        required=True,
+        help="Directory to write snapshot archive",
+    )
+    snap_create_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing snapshot archive if present",
+    )
+
+    snap_list_parser = snapshot_subparsers.add_parser(
+        "list",
+        help="List snapshots in a directory",
+    )
+    snap_list_parser.add_argument("snapshot_dir", help="Directory containing snapshot archives")
+    snap_list_parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="json_output",
+        help="Output snapshot list as JSON",
+    )
+
+    snap_restore_parser = snapshot_subparsers.add_parser(
+        "restore",
+        help="Verify and restore a snapshot archive to a target directory",
+    )
+    snap_restore_parser.add_argument("archive", help="Path to snapshot .raol-snap.tar.gz archive")
+    snap_restore_parser.add_argument(
+        "--target-dir",
+        required=True,
+        help="Directory to restore profile.toml and image.luks into",
+    )
+    snap_restore_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing files in target directory",
     )
 
     return parser
@@ -301,6 +355,82 @@ def _handle_init(
     return 0
 
 
+def _handle_snapshot_create(
+    *,
+    profile_arg: str,
+    output_dir_arg: str,
+    force: bool,
+) -> int:
+    try:
+        info = create_snapshot(
+            Path(profile_arg),
+            Path(output_dir_arg),
+            overwrite=force,
+        )
+    except (DomainValidationError, SnapshotError, OSError) as exc:
+        print(f"Snapshot create error: {exc}", file=sys.stderr)
+        return 2
+    print(f"Created snapshot {info.archive_path} ({info.profile_name}, {info.created_at})")
+    return 0
+
+
+def _handle_snapshot_list(
+    *,
+    snapshot_dir_arg: str,
+    json_output: bool,
+) -> int:
+    try:
+        snapshots = list_snapshots(Path(snapshot_dir_arg))
+    except (SnapshotError, OSError) as exc:
+        print(f"Snapshot list error: {exc}", file=sys.stderr)
+        return 2
+
+    if json_output:
+        payload = [
+            {
+                "archive_path": str(item.archive_path),
+                "profile_name": item.profile_name,
+                "group": item.group,
+                "created_at": item.created_at,
+                "profile_sha256": item.profile_sha256,
+                "image_sha256": item.image_sha256,
+            }
+            for item in snapshots
+        ]
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    if not snapshots:
+        print(f"No snapshots found in {snapshot_dir_arg}")
+        return 0
+
+    for item in snapshots:
+        print(f"{item.created_at}  {item.profile_name}  {item.group}  {item.archive_path}")
+    return 0
+
+
+def _handle_snapshot_restore(
+    *,
+    archive_arg: str,
+    target_dir_arg: str,
+    force: bool,
+) -> int:
+    try:
+        restored = restore_snapshot(
+            Path(archive_arg),
+            Path(target_dir_arg),
+            overwrite=force,
+        )
+    except (SnapshotError, OSError) as exc:
+        print(f"Snapshot restore error: {exc}", file=sys.stderr)
+        return 2
+    print(
+        f"Restored snapshot {restored.info.profile_name} to {target_dir_arg} "
+        f"({restored.profile_path}, {restored.image_path})"
+    )
+    return 0
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -344,5 +474,25 @@ def main(
             executable_arg=args.executable,
             force=bool(args.force),
         )
+    if args.command == "snapshot":
+        if args.snapshot_command == "create":
+            return _handle_snapshot_create(
+                profile_arg=args.profile,
+                output_dir_arg=args.output_dir,
+                force=bool(args.force),
+            )
+        if args.snapshot_command == "list":
+            return _handle_snapshot_list(
+                snapshot_dir_arg=args.snapshot_dir,
+                json_output=bool(args.json_output),
+            )
+        if args.snapshot_command == "restore":
+            return _handle_snapshot_restore(
+                archive_arg=args.archive,
+                target_dir_arg=args.target_dir,
+                force=bool(args.force),
+            )
+        parser.parse_args(["snapshot", "--help"])
+        return 2
     parser.print_help()
     return 1
