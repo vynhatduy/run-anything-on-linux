@@ -7,6 +7,12 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 ## [Unreleased]
 
 ### Added
+- **Milestone 3 — LUKS Adapter, Command Runner & RAM Zeroization**:
+  - `src/raol/adapters/errors.py` & `src/raol/adapters/command.py`: `AdapterExecutionError(RuntimeError)`, `CommandResult`, `CommandRunnerProtocol`, and `SubprocessCommandRunner` (`shell=False`, `capture_output=True`, `check=False`, without leaking sensitive input).
+  - `src/raol/adapters/luks.py`: `CryptsetupLuksAdapter` conforming to `LuksAdapterProtocol` (`open_volume`, `close_volume`), passing `bytearray` passphrases exclusively via `stdin` `--key-file=-` and validating `mapper_name`.
+  - `src/raol/adapters/cleanup.py`: `SecureKeyBuffer` (context manager auto-zeroizing on exit and blocking post-wipe access) and `LinuxCleanupAdapter` conforming to `CleanupAdapterProtocol` (`zeroize_buffer`, `drop_page_caches`).
+  - `src/raol/adapters/__init__.py`: Export adapter classes, command runner, and error types.
+  - `tests/unit/test_command_runner.py`, `tests/unit/test_luks_adapter.py`, `tests/unit/test_cleanup_adapter.py`: TDD unit tests verifying protocol conformance, zero passphrase leakage, in-place zeroization, and `drop_page_caches` with `tmp_path`.
 - **Milestone 2 — Isolation Generators (`nftables` & `libvirt` XML)**:
   - `src/raol/core/generators/nftables.py`: `generate_nftables_ruleset` (dedicated `table inet raol_<network>`, 2-port IN/OUT isolation, IPv4/IPv6 Address/Network/None support, interface-scoped `drop`) and `generate_nftables_teardown`.
   - `src/raol/core/generators/libvirt_xml.py`: `generate_isolated_network_xml` (without `<forward>`) and `generate_domain_xml` (KVM/WinApps with `vcpu`, `cputune`, `memtune`, VirtIO `disk` + `iotune`, and VirtIO `interface`) built with `xml.etree.ElementTree`.
@@ -24,6 +30,7 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 - `CHANGELOG.md` and `CHANGELOG.en.md` to record all project changes.
 
 ### Changed
+- Updated `src/raol/core/protocols.py` (`LuksAdapterProtocol.open_volume`/`close_volume` and `CleanupAdapterProtocol.zeroize_buffer`/`drop_page_caches`) and synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` for Milestone 3.
 - Synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` with Milestone 2 isolation generators.
 - Synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` with Milestone 1 domain models and system protocols.
 - Updated `.gitignore` with Python environment and tool cache exclusions (`.venv/`, `__pycache__/`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `build/`, `dist/`).

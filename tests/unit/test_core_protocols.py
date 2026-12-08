@@ -18,10 +18,10 @@ from raol.domain import (
 
 
 class FakeLuksAdapter:
-    def open(self, config: LuksVolumeConfig, passphrase: bytearray) -> None:
-        return None
+    def open_volume(self, config: LuksVolumeConfig, passphrase: bytearray) -> Path:
+        return Path("/dev/mapper") / config.mapper_name
 
-    def close(self, mapper_name: str) -> None:
+    def close_volume(self, mapper_name: str) -> None:
         return None
 
 
@@ -61,7 +61,10 @@ class FakeRuntimeAdapter:
 
 
 class FakeCleanupAdapter:
-    def cleanup(self, profile: AppProfile, pid: int | None = None) -> None:
+    def zeroize_buffer(self, secret: bytearray) -> None:
+        return None
+
+    def drop_page_caches(self) -> None:
         return None
 
 
@@ -102,8 +105,8 @@ def test_system_protocols_accept_conforming_adapters() -> None:
         storage=storage,
     )
 
-    luks.open(storage, bytearray(b"secret"))
-    luks.close(storage.mapper_name)
+    assert luks.open_volume(storage, bytearray(b"secret")) == Path("/dev/mapper/raol_vol")
+    luks.close_volume(storage.mapper_name)
     mount.mount(storage)
     mount.unmount(storage.mount_point)
     firewall.apply(policy)
@@ -113,4 +116,5 @@ def test_system_protocols_accept_conforming_adapters() -> None:
     assert runtime.launch(profile) == 200
     assert runtime.is_running(200) is False
     runtime.terminate(200)
-    cleanup.cleanup(profile, 200)
+    cleanup.zeroize_buffer(bytearray(b"secret"))
+    cleanup.drop_page_caches()
