@@ -14,8 +14,8 @@ The implementation architecture of `raol` is confirmed in [ADR 0002](adr/0002-pr
 
 ## 3. Module Structure (`src/raol/` & `tests/`)
 
-- `src/raol/domain/`: Pure domain models, validation rules, 3 backend group definitions (Wine/Bottles, Proton/Lutris, KVM/QEMU + WinApps), and resource/firewall policies.
-- `src/raol/core/`: Ephemeral lifecycle orchestration (Unlock → Mount → Apply Firewall → Start VM/App → Monitor PID → Teardown) depending only on Protocols.
+- `src/raol/domain/`: Pure domain models (`ExecutionGroup`, `FirewallPolicy`, `ResourceLimits`, `LuksVolumeConfig`, `AppProfile`), `DomainValidationError`, and boundary validation rules enforced in `__post_init__` (immutable via `@dataclass(frozen=True, slots=True)`).
+- `src/raol/core/`: Ephemeral lifecycle orchestration (Unlock → Mount → Apply Firewall → Start VM/App → Monitor PID → Teardown) depending only on `Protocol` interfaces in `src/raol/core/protocols.py` (`LuksAdapterProtocol`, `MountAdapterProtocol`, `FirewallAdapterProtocol`, `HypervisorAdapterProtocol`, `RuntimeAdapterProtocol`, `CleanupAdapterProtocol`, using `bytearray` for LUKS passphrases to support RAM zeroization).
 - `src/raol/adapters/`: Concrete system adapters (`cryptsetup`, `virsh`, `nft`, `mount`).
 - `src/raol/cli.py` & `src/raol/__main__.py`: CLI entrypoint layer (`raol`), containing no business logic.
 - `tests/unit/`: Unit tests executed with `pytest` using mocks/fakes for system Protocols without requiring root privileges.
