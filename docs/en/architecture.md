@@ -1,0 +1,27 @@
+# System Architecture
+
+## 1. Architecture Status
+
+The implementation architecture of `raol` is confirmed in [ADR 0002](adr/0002-product-specification-and-tech-stack.md), adhering to Separation of Concerns and Dependency Inversion on Python 3.12.
+
+## 2. Mandatory Architectural Principles
+
+- **Separation of Concerns**: Clearly separate CLI presentation (`cli.py`), domain rules (`domain/`), lifecycle orchestration (`core/`), and system adapters (`adapters/`).
+- **High Cohesion & Low Coupling**: Group closely related logic together; communicate across layers through explicit Protocols/interfaces.
+- **Dependency Inversion**: Business logic in `core/` and `domain/` must not depend directly on concrete OS tools (`cryptsetup`, `virsh`, `nft`, `mount`). All system calls must go through Adapters/Protocols so unit tests can run with mocks without root privileges.
+- **No Over-Engineering**: Introduce abstractions only when justified by testability, security isolation, or maintainability.
+- **Security by Design**: Validate all inputs at boundaries; pass LUKS keys exclusively via RAM and `stdin` pipe; execute deterministic cleanup even on errors or stop signals.
+
+## 3. Module Structure (`src/raol/` & `tests/`)
+
+- `src/raol/domain/`: Pure domain models, validation rules, 3 backend group definitions (Wine/Bottles, Proton/Lutris, KVM/QEMU + WinApps), and resource/firewall policies.
+- `src/raol/core/`: Ephemeral lifecycle orchestration (Unlock → Mount → Apply Firewall → Start VM/App → Monitor PID → Teardown) depending only on Protocols.
+- `src/raol/adapters/`: Concrete system adapters (`cryptsetup`, `virsh`, `nft`, `mount`).
+- `src/raol/cli.py` & `src/raol/__main__.py`: CLI entrypoint layer (`raol`), containing no business logic.
+- `tests/unit/`: Unit tests executed with `pytest` using mocks/fakes for system Protocols without requiring root privileges.
+
+## 4. Error Handling & Observability Strategy
+
+- Explicitly distinguish **Validation Errors**, **Business Errors**, and **Infrastructure Errors**.
+- Internal errors must never expose stack traces or sensitive internals across end-user boundaries.
+- Structured logging must never record LUKS keys, passwords, tokens, or secrets.

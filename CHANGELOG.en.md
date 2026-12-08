@@ -1,0 +1,25 @@
+# Changelog
+
+[Phiên bản tiếng Việt](CHANGELOG.md)
+
+All notable changes to `run-anything-on-linux` (`raol`) are documented in this file following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+- **ADR 0002** (`docs/en/adr/0002-product-specification-and-tech-stack.md`, `docs/vi/adr/0002-product-specification-and-tech-stack.md`): Confirmed `raol` product specification (3 backend groups: Wine/Bottles, Proton/Lutris, KVM/QEMU + WinApps), security model (2-port `nftables` isolated firewall, `libvirt`/Cgroups hard resource limits, RAM-only LUKS key handling, ephemeral cleanup lifecycle), and Python 3.12 tech stack (`pyproject.toml`, `pytest`, `ruff`, `mypy`).
+- Python project configuration in `pyproject.toml` with `pytest`, `ruff`, `mypy` (strict mode), and `raol` CLI entrypoint.
+- Modular package skeleton `src/raol/` (`domain/`, `core/`, `adapters/`, `cli.py`) and `tests/unit/`.
+- TDD smoke test for `raol --version` in `tests/unit/test_cli_smoke.py`.
+- `CHANGELOG.md` and `CHANGELOG.en.md` to record all project changes.
+
+### Changed
+- Updated `.gitignore` with Python environment and tool cache exclusions (`.venv/`, `__pycache__/`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `build/`, `dist/`).
+- Synchronized `README.md`, `README.en.md`, and `docs/vi/`, `docs/en/` with ADR 0002 and Milestone 0 status.
+- Added mandatory post-task Conventional Commits rule and merge-to-`main` title + description requirement (`AGENTS.md`, `docs/vi/development-guide.md`, `docs/en/development-guide.md`).
+
+## [0.0.1] - 2026-12-08
+
+### Added
+- Initialized engineering governance baseline (`AGENTS.md`, `LICENSE`, `README.md`, `README.en.md`, `.gitignore`).
+- Initial bilingual technical documentation in `docs/vi/` and `docs/en/` including **ADR 0001**.
