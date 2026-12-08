@@ -1,0 +1,146 @@
+# run-anything-on-linux (`raol`)
+
+[English Version](README.en.md) | [Nhật ký thay đổi](CHANGELOG.md)
+
+## 1. Giới thiệu dự án
+
+`run-anything-on-linux` (`raol`) là Linux CLI & Ephemeral Secure Sandbox Launcher cho phép chạy ứng dụng Windows trên Linux theo mô hình cô lập bảo mật, giới hạn tài nguyên cứng, mã hóa toàn phần LUKS và tự động dọn dẹp tức thời sau khi kết thúc.
+
+## 2. Mục tiêu và phạm vi
+
+- Hỗ trợ chạy ứng dụng Windows trên Linux qua 3 nhóm backend:
+  1. **Nhóm 1**: Wine / Bottles.
+  2. **Nhóm 2**: Proton / Lutris.
+  3. **Nhóm 3**: KVM / QEMU + WinApps.
+- Bảo mật & vòng đời cốt lõi:
+  1. **Tường lửa cô lập 2 cổng (`nftables`)**: Mạng ảo cô lập, mặc định `DROP` toàn bộ, chỉ mở 1 cổng IN (vd: RDP từ host) và 1 cổng OUT (tùy chọn giới hạn Destination IP).
+  2. **Giới hạn tài nguyên cứng (`libvirt` + Linux Cgroups)**: Áp dụng `<cputune>` pinning & quota, `<memtune>` `hard_limit`, `<iotune>` read/write/IOPS throttling.
+  3. **Mã hóa toàn phần (LUKS)**: Dữ liệu máy ảo/sandbox nằm trên phân vùng LUKS; chỉ Secure Launcher giữ khóa trong RAM và truyền qua `stdin` pipe tới `cryptsetup`, tuyệt đối không ghi khóa xuống ổ cứng.
+  4. **Vòng đời tự dọn dẹp (Ephemeral Lifecycle)**: Unlock → Mount → Apply Firewall → Start VM/App → Giám sát PID → Ngay khi tắt/nhận tín hiệu dừng/lỗi, tự động ép tắt tiến trình/VM, xóa cache RAM, unmount, `cryptsetup luksClose` và hủy khóa trong RAM.
+- Phạm vi hiện tại (**Milestone 0 - Engineering & Test Foundation**): Hoàn tất chốt đặc tả & tech stack (ADR 0002), cấu hình `pyproject.toml`, `pytest`, `ruff`, `mypy`, khung thư mục `src/raol/`, `tests/unit/` và smoke test CLI (`raol --version`).
+
+## 3. Các chức năng chính
+
+- **Đã triển khai (Milestone 0)**: CLI entrypoint `raol` hỗ trợ `--version` (`raol 0.1.0`) và `--help`.
+- **Đang phát triển ở các milestone tiếp theo**: Tích hợp các adapter hệ thống (`cryptsetup`, `virsh`, `nft`, `mount`), điều phối vòng đời ephemeral và các backend Wine/Bottles, Proton/Lutris, KVM/QEMU + WinApps.
+
+## 4. Công nghệ sử dụng
+
+- **Ngôn ngữ & Runtime**: Python `3.12.3` (`>= 3.12`).
+- **Đóng gói & Quản lý môi trường**: `pyproject.toml`, `uv`.
+- **Kiểm thử & Chất lượng mã nguồn**: `pytest`, `ruff` (linter & formatter), `mypy` (strict mode).
+- **Công nghệ hệ thống mục tiêu**: `nftables` (`nft`), `libvirt` (`virsh`), Linux Cgroups, `cryptsetup` (LUKS), `mount`.
+- **Quản lý phiên bản**: Git (`2.43.0`, hỗ trợ `git worktree`).
+
+## 5. Kiến trúc tổng quan
+
+Dự án áp dụng Separation of Concerns và Dependency Inversion (`src/raol/domain`, `src/raol/core`, `src/raol/adapters`, `src/raol/cli.py`). Toàn bộ lời gọi hệ thống (`cryptsetup`, `virsh`, `nft`, `mount`) đi qua Adapter/Protocol để có thể unit test bằng mock mà không cần quyền root. Chi tiết được mô tả tại [docs/vi/architecture.md](docs/vi/architecture.md).
+
+## 6. Yêu cầu môi trường
+
+- Hệ điều hành: Linux.
+- Python `>= 3.12` (đã xác minh trên `3.12.3`).
+- `uv` (hoặc `pip`) để tạo virtual environment và cài đặt dev dependencies.
+- Git `>= 2.43` (hỗ trợ `git worktree`).
+
+## 7. Hướng dẫn cài đặt
+
+```bash
+git clone <repository-url>
+cd run-anything-on-linux
+uv venv --python 3.12
+uv pip install --python .venv/bin/python -e ".[dev]"
+```
+
+## 8. Hướng dẫn cấu hình môi trường
+
+- Không commit file `.env` hoặc thông tin nhạy cảm vào repository (đã cấu hình trong `.gitignore`).
+- Khóa LUKS chỉ được giữ trong RAM khi vận hành, tuyệt đối không lưu trong file cấu hình hay biến môi trường trên đĩa.
+
+## 9. Hướng dẫn chạy dự án
+
+```bash
+.venv/bin/raol --version
+.venv/bin/python -m raol --version
+```
+
+## 10. Hướng dẫn chạy test
+
+```bash
+.venv/bin/pytest -v
+.venv/bin/ruff check src tests
+.venv/bin/ruff format --check src tests
+.venv/bin/mypy src tests
+```
+
+Quy trình TDD và chiến lược kiểm thử được quy định tại [docs/vi/testing-strategy.md](docs/vi/testing-strategy.md).
+
+## 11. Hướng dẫn build
+
+```bash
+.venv/bin/python -m pip install --no-build-isolation --no-deps -e .
+```
+
+## 12. Cấu trúc thư mục
+
+```text
+run-anything-on-linux/
+├── .gitignore
+├── AGENTS.md
+├── CHANGELOG.md
+├── CHANGELOG.en.md
+├── LICENSE
+├── README.md
+├── README.en.md
+├── pyproject.toml
+├── src/
+│   └── raol/
+│       ├── __init__.py
+│       ├── __main__.py
+│       ├── cli.py
+│       ├── adapters/
+│       │   └── __init__.py
+│       ├── core/
+│       │   └── __init__.py
+│       └── domain/
+│           └── __init__.py
+├── tests/
+│   └── unit/
+│       ├── __init__.py
+│       └── test_cli_smoke.py
+└── docs/
+    ├── vi/
+    │   ├── adr/
+    │   │   ├── 0001-repository-initialization-and-engineering-baseline.md
+    │   │   └── 0002-product-specification-and-tech-stack.md
+    │   ├── architecture.md
+    │   ├── development-guide.md
+    │   ├── project-overview.md
+    │   └── testing-strategy.md
+    └── en/
+        ├── adr/
+        │   ├── 0001-repository-initialization-and-engineering-baseline.md
+        │   └── 0002-product-specification-and-tech-stack.md
+        ├── architecture.md
+        ├── development-guide.md
+        ├── project-overview.md
+        └── testing-strategy.md
+```
+
+## 13. Các tài liệu liên quan
+
+- Quy tắc bắt buộc cho AI Agent: [AGENTS.md](AGENTS.md)
+- Nhật ký thay đổi: [CHANGELOG.md](CHANGELOG.md)
+- Tổng quan dự án & yêu cầu: [docs/vi/project-overview.md](docs/vi/project-overview.md)
+- Kiến trúc hệ thống: [docs/vi/architecture.md](docs/vi/architecture.md)
+- Chiến lược kiểm thử (TDD): [docs/vi/testing-strategy.md](docs/vi/testing-strategy.md)
+- Hướng dẫn phát triển & Git Worktree: [docs/vi/development-guide.md](docs/vi/development-guide.md)
+- Quyết định kiến trúc (ADR 0001): [docs/vi/adr/0001-repository-initialization-and-engineering-baseline.md](docs/vi/adr/0001-repository-initialization-and-engineering-baseline.md)
+- Quyết định kiến trúc (ADR 0002): [docs/vi/adr/0002-product-specification-and-tech-stack.md](docs/vi/adr/0002-product-specification-and-tech-stack.md)
+
+## 14. Quy trình đóng góp và phát triển
+
+1. Đọc và tuân thủ [AGENTS.md](AGENTS.md) cùng [docs/vi/development-guide.md](docs/vi/development-guide.md).
+2. Làm việc trên nhánh riêng (hoặc `git worktree` riêng nếu chạy song song nhiều phiên/Agent).
+3. Tuân thủ nghiêm ngặt TDD (Red → Green → Refactor) và quy tắc không viết comment trong mã nguồn.
+4. Cập nhật đồng bộ tài liệu tiếng Việt (`docs/vi/`), tiếng Anh (`docs/en/`) và `CHANGELOG.md` / `CHANGELOG.en.md` trước khi hoàn thành task.
