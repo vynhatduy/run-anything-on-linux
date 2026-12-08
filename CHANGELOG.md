@@ -7,6 +7,12 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 ## [Unreleased]
 
 ### Added
+- **Milestone 5 — System Adapters, TOML Loader, `.desktop` Generator & CLI**:
+  - `src/raol/core/config.py` & `src/raol/core/__init__.py`: `load_app_profile(path: Path) -> AppProfile` dùng `tomllib`, kiểm tra chặt kiểu dữ liệu (chặn `bool` cho các trường `int`, parse `ip_address`/`ip_network`, `ExecutionGroup`, `Path`) và bọc lỗi thành `DomainValidationError`.
+  - `src/raol/adapters/` (`mount.py`, `firewall.py`, `hypervisor.py`, `runtime.py`, `__init__.py`): `LinuxMountAdapter`, `NftablesFirewallAdapter` (`nft -f -`), `LibvirtHypervisorAdapter` (`virsh`), và `SubprocessRuntimeAdapter` (`subprocess.Popen(..., shell=False)` hỗ trợ tiêm `popen_factory`).
+  - `src/raol/core/generators/desktop.py` & `src/raol/core/generators/__init__.py`: `generate_desktop_entry` sinh file XDG `[Desktop Entry]` kiểm tra path tuyệt đối, chặn `..` và ký tự điều khiển, escape `Exec=` bằng `shlex.quote`.
+  - `src/raol/cli.py`: Bổ sung `validate`, `export-desktop`, `launch` (không có `--passphrase`, đọc passphrase vào `SecureKeyBuffer` từ `stdin` hoặc `getpass.getpass`, che giấu bí mật trên `stderr`) và `build_lifecycle_manager()`.
+  - `tests/unit/test_config_loader.py`, `test_system_adapters.py`, `test_desktop_generator.py`, `test_cli_commands.py`: Bộ unit test TDD kiểm chứng protocol conformance, happy path, security edge cases và non-leakage của passphrase.
 - **Milestone 4 — Ephemeral Secure Lifecycle Orchestrator**:
   - `src/raol/core/errors.py`: `LifecycleExecutionError(RuntimeError)` (tuyệt đối không chứa passphrase) và `LifecycleTeardownError(RuntimeError)` lưu `errors: tuple[tuple[str, Exception], ...]`.
   - `src/raol/core/lifecycle.py` & `src/raol/core/__init__.py`: `LifecycleResult` (`@dataclass(frozen=True, slots=True)`) và `SecureLifecycleManager` điều phối 6 Protocol (`luks`, `mount`, `firewall`, `hypervisor`, `runtime`, `cleanup`), zeroize `passphrase` ngay sau `open_volume`, gắn `SIGINT`/`SIGTERM` handler tạm trên main thread và khôi phục trong `finally`, thực thi reverse teardown không ngắt quãng (`runtime.terminate` → `hypervisor.stop` → `firewall.remove` → `drop_page_caches` → `unmount` → `close_volume` → `zeroize_buffer`).
@@ -34,6 +40,7 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 - File `CHANGELOG.md` và `CHANGELOG.en.md` để lưu vết toàn bộ thay đổi.
 
 ### Changed
+- Cập nhật đồng bộ `README.md`, `README.en.md`, `docs/vi/architecture.md`, `docs/en/architecture.md`, `docs/vi/development-guide.md`, `docs/en/development-guide.md` bổ sung chi tiết Milestone 5, file `profile.toml` mẫu và hướng dẫn chạy các lệnh CLI `raol`.
 - Cập nhật đồng bộ `docs/vi/architecture.md` và `docs/en/architecture.md` bổ sung chi tiết `SecureLifecycleManager` và error types của Milestone 4.
 - Cập nhật `src/raol/core/protocols.py` (`LuksAdapterProtocol.open_volume`/`close_volume` và `CleanupAdapterProtocol.zeroize_buffer`/`drop_page_caches`) cùng `docs/vi/architecture.md` và `docs/en/architecture.md` cho Milestone 3.
 - Cập nhật đồng bộ `docs/vi/architecture.md` và `docs/en/architecture.md` bổ sung chi tiết các generator của Milestone 2.

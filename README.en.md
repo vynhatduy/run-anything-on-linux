@@ -17,12 +17,15 @@
   2. **Hard Resource Limits (`libvirt` + Linux Cgroups)**: Enforce `<cputune>` pinning & quota, `<memtune>` `hard_limit`, and `<iotune>` read/write/IOPS throttling.
   3. **Full Encryption (LUKS)**: Store VM/sandbox data inside LUKS volumes; only the Secure Launcher holds the key in RAM and passes it via `stdin` pipe to `cryptsetup`, never writing keys to disk.
   4. **Ephemeral Lifecycle**: Unlock → Mount → Apply Firewall → Start VM/App → Monitor PID → Immediately upon exit, stop signal, or error, force-terminate process/VM, clear RAM cache, unmount, run `cryptsetup luksClose`, and destroy the key in RAM.
-- Current scope (**Milestone 0 - Engineering & Test Foundation**): Confirmed product specification & tech stack (ADR 0002), configured `pyproject.toml`, `pytest`, `ruff`, `mypy`, created `src/raol/`, `tests/unit/`, and verified CLI smoke test (`raol --version`).
+- Current scope (**Milestone 5 - System Adapters, TOML Loader, `.desktop` Generator & CLI**): Completed domain models, generators (`nftables`, `libvirt`, `.desktop`), TOML profile loader (`load_app_profile`), all 6 system adapters (`cryptsetup`, `mount`, `nft`, `virsh`, `subprocess`, `cleanup`), ephemeral lifecycle orchestrator (`SecureLifecycleManager`), and `raol` CLI (`--version`, `validate`, `export-desktop`, `launch`).
 
 ## 3. Main Features
 
-- **Implemented (Milestone 0)**: `raol` CLI entrypoint supporting `--version` (`raol 0.1.0`) and `--help`.
-- **Planned in upcoming milestones**: System adapters (`cryptsetup`, `virsh`, `nft`, `mount`), ephemeral lifecycle orchestrator, and Wine/Bottles, Proton/Lutris, KVM/QEMU + WinApps backends.
+- **Implemented (Milestones 0 – 5)**:
+  - `raol` CLI: `--version`, `validate <profile.toml>`, `export-desktop <profile.toml> [--output <path>]`, `launch <profile.toml> [--disk-source <path>] [--passphrase-stdin]`.
+  - TOML Profile Loader (`src/raol/core/config.py`) with strict type and security boundary validation.
+  - Generators (`nftables` 2-port firewall, `libvirt` isolated network & domain XML, XDG `.desktop` entry).
+  - System Adapters (`CryptsetupLuksAdapter`, `LinuxMountAdapter`, `NftablesFirewallAdapter`, `LibvirtHypervisorAdapter`, `SubprocessRuntimeAdapter`, `LinuxCleanupAdapter`) and `SecureLifecycleManager`.
 
 ## 4. Technologies Used
 
@@ -59,9 +62,44 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 
 ## 9. Running the Project
 
+Sample `profile.toml` configuration:
+
+```toml
+name = "notepad-plus"
+group = "wine_bottles"
+executable = "/mnt/raol/notepad/drive_c/Program Files/Notepad++/notepad++.exe"
+
+[firewall]
+isolated_network_name = "raol-net0"
+inbound_port = 8080
+outbound_port = 443
+allowed_outbound_ip = "93.184.216.34"
+protocol = "tcp"
+
+[resources]
+pinned_vcpus = [0, 1]
+cpu_period_us = 100000
+cpu_quota_us = 150000
+ram_hard_limit_mib = 2048
+io_read_bytes_sec = 104857600
+io_write_bytes_sec = 52428800
+io_read_iops_sec = 2000
+io_write_iops_sec = 1000
+
+[storage]
+image_path = "/var/lib/raol/images/notepad.img"
+mapper_name = "raol_notepad"
+mount_point = "/mnt/raol/notepad"
+```
+
+Main CLI commands:
+
 ```bash
 .venv/bin/raol --version
 .venv/bin/python -m raol --version
+.venv/bin/raol validate profile.toml
+.venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop
+.venv/bin/raol launch profile.toml
 ```
 
 ## 10. Running Tests

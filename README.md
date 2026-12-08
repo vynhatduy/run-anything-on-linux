@@ -17,12 +17,15 @@
   2. **Giới hạn tài nguyên cứng (`libvirt` + Linux Cgroups)**: Áp dụng `<cputune>` pinning & quota, `<memtune>` `hard_limit`, `<iotune>` read/write/IOPS throttling.
   3. **Mã hóa toàn phần (LUKS)**: Dữ liệu máy ảo/sandbox nằm trên phân vùng LUKS; chỉ Secure Launcher giữ khóa trong RAM và truyền qua `stdin` pipe tới `cryptsetup`, tuyệt đối không ghi khóa xuống ổ cứng.
   4. **Vòng đời tự dọn dẹp (Ephemeral Lifecycle)**: Unlock → Mount → Apply Firewall → Start VM/App → Giám sát PID → Ngay khi tắt/nhận tín hiệu dừng/lỗi, tự động ép tắt tiến trình/VM, xóa cache RAM, unmount, `cryptsetup luksClose` và hủy khóa trong RAM.
-- Phạm vi hiện tại (**Milestone 0 - Engineering & Test Foundation**): Hoàn tất chốt đặc tả & tech stack (ADR 0002), cấu hình `pyproject.toml`, `pytest`, `ruff`, `mypy`, khung thư mục `src/raol/`, `tests/unit/` và smoke test CLI (`raol --version`).
+- Phạm vi hiện tại (**Milestone 5 - System Adapters, TOML Loader, `.desktop` Generator & CLI**): Hoàn tất nền tảng domain, generator (`nftables`, `libvirt`, `.desktop`), bộ nạp cấu hình TOML (`load_app_profile`), đầy đủ 6 system adapter (`cryptsetup`, `mount`, `nft`, `virsh`, `subprocess`, `cleanup`), điều phối vòng đời ephemeral (`SecureLifecycleManager`) và CLI `raol` (`--version`, `validate`, `export-desktop`, `launch`).
 
 ## 3. Các chức năng chính
 
-- **Đã triển khai (Milestone 0)**: CLI entrypoint `raol` hỗ trợ `--version` (`raol 0.1.0`) và `--help`.
-- **Đang phát triển ở các milestone tiếp theo**: Tích hợp các adapter hệ thống (`cryptsetup`, `virsh`, `nft`, `mount`), điều phối vòng đời ephemeral và các backend Wine/Bottles, Proton/Lutris, KVM/QEMU + WinApps.
+- **Đã triển khai (Milestone 0 – 5)**:
+  - CLI `raol`: `--version`, `validate <profile.toml>`, `export-desktop <profile.toml> [--output <path>]`, `launch <profile.toml> [--disk-source <path>] [--passphrase-stdin]`.
+  - TOML Profile Loader (`src/raol/core/config.py`) kiểm tra chặt kiểu dữ liệu và biên bảo mật.
+  - Generators (`nftables` 2-port firewall, `libvirt` isolated network & domain XML, XDG `.desktop` entry).
+  - System Adapters (`CryptsetupLuksAdapter`, `LinuxMountAdapter`, `NftablesFirewallAdapter`, `LibvirtHypervisorAdapter`, `SubprocessRuntimeAdapter`, `LinuxCleanupAdapter`) và `SecureLifecycleManager`.
 
 ## 4. Công nghệ sử dụng
 
@@ -59,9 +62,44 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 
 ## 9. Hướng dẫn chạy dự án
 
+Ví dụ file cấu hình `profile.toml`:
+
+```toml
+name = "notepad-plus"
+group = "wine_bottles"
+executable = "/mnt/raol/notepad/drive_c/Program Files/Notepad++/notepad++.exe"
+
+[firewall]
+isolated_network_name = "raol-net0"
+inbound_port = 8080
+outbound_port = 443
+allowed_outbound_ip = "93.184.216.34"
+protocol = "tcp"
+
+[resources]
+pinned_vcpus = [0, 1]
+cpu_period_us = 100000
+cpu_quota_us = 150000
+ram_hard_limit_mib = 2048
+io_read_bytes_sec = 104857600
+io_write_bytes_sec = 52428800
+io_read_iops_sec = 2000
+io_write_iops_sec = 1000
+
+[storage]
+image_path = "/var/lib/raol/images/notepad.img"
+mapper_name = "raol_notepad"
+mount_point = "/mnt/raol/notepad"
+```
+
+Các lệnh CLI chính:
+
 ```bash
 .venv/bin/raol --version
 .venv/bin/python -m raol --version
+.venv/bin/raol validate profile.toml
+.venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop
+.venv/bin/raol launch profile.toml
 ```
 
 ## 10. Hướng dẫn chạy test
