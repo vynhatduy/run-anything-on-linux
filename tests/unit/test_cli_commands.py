@@ -324,3 +324,100 @@ def test_cli_init_stdout_and_output_overwrite_guard(
     capsys.readouterr()
     assert force_code == 0
     assert load_app_profile(out_path).group is ExecutionGroup.KVM_WINAPPS
+
+
+def test_cli_snapshot_create_list_and_restore(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    image_path = tmp_path / "app.img"
+    image_path.write_bytes(b"LUKS-CLI-TEST-IMAGE")
+    profile_path = tmp_path / "app.toml"
+    profile_path.write_text(
+        (
+            'name = "cli-snap-app"\n'
+            'group = "wine_bottles"\n'
+            'executable = "/mnt/raol/cli-snap-app/app.exe"\n\n'
+            "[firewall]\n"
+            'isolated_network_name = "raol-cli"\n'
+            "inbound_port = 8080\n"
+            "outbound_port = 443\n"
+            'protocol = "tcp"\n\n'
+            "[resources]\n"
+            "pinned_vcpus = [0]\n"
+            "cpu_quota_us = 100000\n"
+            "ram_hard_limit_mib = 1024\n"
+            "io_read_bytes_sec = 10485760\n"
+            "io_write_bytes_sec = 10485760\n"
+            "io_read_iops_sec = 1000\n"
+            "io_write_iops_sec = 1000\n\n"
+            "[storage]\n"
+            f'image_path = "{image_path}"\n'
+            'mapper_name = "raol_cli_snap"\n'
+            'mount_point = "/mnt/raol/cli-snap-app"\n'
+        ),
+        encoding="utf-8",
+    )
+
+    snap_dir = tmp_path / "snaps"
+    create_code = main(["snapshot", "create", str(profile_path), "--output-dir", str(snap_dir)])
+    create_out = capsys.readouterr()
+    assert create_code == 0
+    assert "cli-snap-app" in create_out.out
+
+    list_code = main(["snapshot", "list", str(snap_dir)])
+    list_out = capsys.readouterr()
+    assert list_code == 0
+    assert "cli-snap-app" in list_out.out
+
+    list_json_code = main(["snapshot", "list", str(snap_dir), "--json"])
+    list_json_out = capsys.readouterr()
+    assert list_json_code == 0
+    payload = json.loads(list_json_out.out)
+    assert len(payload) == 1
+    assert payload[0]["profile_name"] == "cli-snap-app"
+    archive_path = Path(payload[0]["archive_path"])
+
+    restore_dir = tmp_path / "restored"
+    restore_code = main(
+        ["snapshot", "restore", str(archive_path), "--target-dir", str(restore_dir)]
+    )
+    restore_out = capsys.readouterr()
+    assert restore_code == 0
+    assert (restore_dir / "profile.toml").exists()
+    assert (restore_dir / "image.luks").read_bytes() == b"LUKS-CLI-TEST-IMAGE"
+    assert str(restore_dir) in restore_out.out
+
+    refuse_code = main(["snapshot", "restore", str(archive_path), "--target-dir", str(restore_dir)])
+    refuse_out = capsys.readouterr()
+    assert refuse_code == 2
+    assert refuse_out.err != ""
+
+    force_code = main(
+        [
+            "snapshot",
+            "restore",
+            str(archive_path),
+            "--target-dir",
+            str(restore_dir),
+            "--force",
+        ]
+    )
+    capsys.readouterr()
+    assert force_code == 0
+
+    bad_create = main(
+        ["snapshot", "create", str(tmp_path / "missing.toml"), "--output-dir", str(snap_dir)]
+    )
+    capsys.readouterr()
+    assert bad_create == 2
+
+    bad_list = main(["snapshot", "list", str(tmp_path / "missing-dir")])
+    capsys.readouterr()
+    assert bad_list == 2
+
+    bad_restore = main(
+        ["snapshot", "restore", str(tmp_path / "missing.tar.gz"), "--target-dir", str(restore_dir)]
+    )
+    capsys.readouterr()
+    assert bad_restore == 2

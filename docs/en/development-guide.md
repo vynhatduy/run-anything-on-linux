@@ -68,8 +68,25 @@ mount_point = "/mnt/raol/notepad"
 - `.venv/bin/raol validate profile.toml`: Validate `profile.toml` schema and security boundaries.
 - `.venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop`: Generate an XDG `.desktop` entry (prints to `stdout` when `--output` is omitted).
 - `.venv/bin/raol launch profile.toml [--disk-source <path>] [--passphrase-stdin]`: Launch the application inside the sandbox; passphrase is read via `getpass.getpass` or `stdin` into `SecureKeyBuffer` (no `--passphrase` CLI flag is exposed).
+- `.venv/bin/raol snapshot create <profile.toml> --output-dir <dir> [--force]`: Package `profile.toml`, `image.luks`, and `manifest.json` (with SHA-256 checksums) into `.raol-snap.tar.gz`.
+- `.venv/bin/raol snapshot list <snapshot_dir> [--json]`: List snapshots in a directory sorted newest-first.
+- `.venv/bin/raol snapshot restore <archive.tar.gz> --target-dir <dir> [--force]`: Verify `TarInfo` safety and SHA-256 checksums before extracting `profile.toml` and `image.luks` to the target directory (exits with code `2` on validation errors, existing target files without `--force`, checksum mismatch, or invalid archives).
 
-## 6. Opt-in Loopback Staging Test
+## 6. Host Dependency Setup (Debian/Ubuntu)
+
+To preview the system package installation plan without `sudo`:
+
+```bash
+./scripts/setup_host.sh --dry-run --group all
+```
+
+To install packages as `root` and run `.venv/bin/raol doctor`:
+
+```bash
+sudo ./scripts/setup_host.sh --group all
+```
+
+## 7. Opt-in Loopback Staging Test
 
 To verify the real LUKS2, `mount`/`umount`, `nftables`, and zero-residue teardown lifecycle on a Linux host (skipped by default in unprivileged runs), run:
 

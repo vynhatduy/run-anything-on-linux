@@ -11,3 +11,7 @@ class LifecycleTeardownError(RuntimeError):
         self.errors = errors
         summary = ", ".join(f"{step}: {exc}" for step, exc in errors)
         super().__init__(message or f"Lifecycle teardown failed: {summary}")
+
+
+class SnapshotError(RuntimeError):
+    pass

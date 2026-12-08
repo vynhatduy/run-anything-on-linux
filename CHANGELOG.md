@@ -7,6 +7,12 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 ## [Unreleased]
 
 ### Added
+- **Milestone 8 — Host Setup Script & Encrypted Snapshot Manager**:
+  - `src/raol/core/errors.py` & `src/raol/core/__init__.py`: Bổ sung `SnapshotError(RuntimeError)` và export `SnapshotInfo`, `RestoredSnapshot`, `create_snapshot`, `list_snapshots`, `restore_snapshot`.
+  - `src/raol/core/snapshot.py`: Triển khai quản lý snapshot dùng thư viện chuẩn (`tarfile`, `hashlib`, `json`, `datetime`, `pathlib`) đóng gói `manifest.json` + `profile.toml` + `image.luks` thành `<profile_name>-<YYYYMMDDTHHMMSSZ>.raol-snap.tar.gz`, liệt kê mới nhất trước, kiểm tra nghiêm ngặt `TarInfo` (chỉ file thường, chặn đường dẫn tuyệt đối, `..`, symlink, hardlink) và xác minh SHA-256 trước khi ghi file đích.
+  - `src/raol/cli.py`: Bổ sung nhóm lệnh `raol snapshot {create,list,restore}` trả về exit code `0` khi thành công và `2` khi lỗi validate / tệp tồn tại / sai checksum / archive không hợp lệ.
+  - `scripts/setup_host.sh`: Script Bash (`set -euo pipefail`, `chmod +x`) hỗ trợ `--group <core|wine_bottles|proton_lutris|kvm_winapps|all>` và `--dry-run`, cài gói qua `apt-get` và chạy `.venv/bin/raol doctor`.
+  - `tests/unit/test_snapshot.py` & `tests/unit/test_cli_commands.py`: Bộ unit test TDD kiểm chứng round-trip snapshot, overwrite guard, phát hiện sai SHA-256, chống Tar Slip, `setup_host.sh --dry-run` và CLI `raol snapshot`.
 - **Milestone 7 — Opt-in Loopback Staging Test**:
   - `pyproject.toml`: Khai báo marker `integration` trong `[tool.pytest.ini_options]`.
   - `tests/integration/test_loopback_staging.py`: Bổ sung fixture `luks_staging_env` (ảnh LUKS2 loopback 64 MiB, `ext4`, `staging_marker.txt`, dọn dẹp best-effort trong `finally`) và 2 test end-to-end opt-in (`RAOL_RUN_STAGING=1` + `euid == 0` + `cryptsetup`/`mkfs.ext4`/`mount`/`umount`/`nft`) kiểm chứng happy path và app failure vẫn đảm bảo zero-residue.

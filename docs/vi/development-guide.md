@@ -68,8 +68,25 @@ Các lệnh CLI `raol`:
 - `.venv/bin/raol validate profile.toml`: Kiểm tra schema và biên bảo mật của `profile.toml`.
 - `.venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop`: Xuất file XDG `.desktop` (mặc định in ra `stdout` nếu bỏ qua `--output`).
 - `.venv/bin/raol launch profile.toml [--disk-source <path>] [--passphrase-stdin]`: Khởi chạy ứng dụng trong sandbox; passphrase được đọc qua `getpass.getpass` hoặc `stdin` vào `SecureKeyBuffer` (không hỗ trợ flag `--passphrase`).
+- `.venv/bin/raol snapshot create <profile.toml> --output-dir <dir> [--force]`: Đóng gói `profile.toml`, `image.luks` và `manifest.json` (kèm SHA-256) thành `.raol-snap.tar.gz`.
+- `.venv/bin/raol snapshot list <snapshot_dir> [--json]`: Liệt kê các snapshot trong thư mục theo thứ tự mới nhất trước.
+- `.venv/bin/raol snapshot restore <archive.tar.gz> --target-dir <dir> [--force]`: Xác minh `TarInfo` và SHA-256 trước khi giải nén `profile.toml` và `image.luks` vào thư mục đích (trả về exit code `2` nếu lỗi validate, tồn tại file đích mà thiếu `--force`, sai checksum hoặc archive không hợp lệ).
 
-## 6. Kiểm thử Staging Loopback (Opt-in)
+## 6. Cài đặt phụ thuộc Host (Debian/Ubuntu)
+
+Để xem trước danh sách gói hệ thống cần cài mà không cần `sudo`:
+
+```bash
+./scripts/setup_host.sh --dry-run --group all
+```
+
+Để cài đặt thực tế với quyền `root` và chạy `.venv/bin/raol doctor`:
+
+```bash
+sudo ./scripts/setup_host.sh --group all
+```
+
+## 7. Kiểm thử Staging Loopback (Opt-in)
 
 Để xác minh chu trình LUKS2, `mount`/`umount`, `nftables` và hậu điều kiện zero-residue trên host Linux thật (không chạy trong CI không có quyền root), sử dụng script:
 

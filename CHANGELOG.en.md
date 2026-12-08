@@ -7,6 +7,12 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 ## [Unreleased]
 
 ### Added
+- **Milestone 8 — Host Setup Script & Encrypted Snapshot Manager**:
+  - `src/raol/core/errors.py` & `src/raol/core/__init__.py`: Added `SnapshotError(RuntimeError)` and exported `SnapshotInfo`, `RestoredSnapshot`, `create_snapshot`, `list_snapshots`, `restore_snapshot`.
+  - `src/raol/core/snapshot.py`: Implemented stdlib-only (`tarfile`, `hashlib`, `json`, `datetime`, `pathlib`) snapshot manager packaging `manifest.json` + `profile.toml` + `image.luks` into `<profile_name>-<YYYYMMDDTHHMMSSZ>.raol-snap.tar.gz`, listing newest-first, strictly validating `TarInfo` members (regular files only, blocking absolute paths, `..`, symlinks, hardlinks), and verifying SHA-256 checksums before writing target files.
+  - `src/raol/cli.py`: Added `raol snapshot {create,list,restore}` subcommands returning exit code `0` on success and `2` on validation, overwrite, checksum, or invalid archive errors.
+  - `scripts/setup_host.sh`: Executable Bash script (`set -euo pipefail`) supporting `--group <core|wine_bottles|proton_lutris|kvm_winapps|all>` and `--dry-run`, installing Debian/Ubuntu packages via `apt-get` and running `.venv/bin/raol doctor`.
+  - `tests/unit/test_snapshot.py` & `tests/unit/test_cli_commands.py`: TDD unit tests covering snapshot round-trip, overwrite guard, SHA-256 mismatch detection, Tar Slip protection, `setup_host.sh --dry-run`, and `raol snapshot` CLI commands.
 - **Milestone 7 — Opt-in Loopback Staging Test**:
   - `pyproject.toml`: Registered the `integration` marker under `[tool.pytest.ini_options]`.
   - `tests/integration/test_loopback_staging.py`: Added `luks_staging_env` fixture (64 MiB LUKS2 loopback image, `ext4`, `staging_marker.txt`, best-effort cleanup in `finally`) and 2 opt-in end-to-end tests (`RAOL_RUN_STAGING=1` + `euid == 0` + `cryptsetup`/`mkfs.ext4`/`mount`/`umount`/`nft`) verifying happy path and app-failure zero-residue teardown.
