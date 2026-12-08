@@ -7,6 +7,12 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 ## [Unreleased]
 
 ### Added
+- **Milestone 9 — One-Command Run & Idempotent Provisioner (`feat/m9-one-command-run`)**:
+  - `src/raol/core/errors.py` & `src/raol/core/__init__.py`: Bổ sung `ProvisioningError(RuntimeError)` và export `AppProvisioner`, `DownloaderProtocol`, `ProvisionConfig`, `ProvisionResult`, `ProvisionerProtocol`, `UrllibDownloader`, `resolve_default_workspace`.
+  - `src/raol/core/provisioner.py`: Triển khai `UrllibDownloader` (chỉ cho phép `https://`, chặn `file://` và ký tự điều khiển, tải stream 64 KiB kèm kiểm tra SHA-256) và `AppProvisioner.ensure_ready` (lũy đẳng: kiểm tra `run_doctor`, tạo sparse image LUKS2 qua `stdin`, `mkfs.ext4`, cài `.exe`/`.msi`/`.zip` chống Zip Slip, sinh `run.sh` + `profile.toml`, hỗ trợ `--reinstall`, luôn `unmount`/`luksClose` và xóa ảnh hỏng khi lỗi giữa chừng).
+  - `src/raol/cli.py`: Bổ sung lệnh `raol run <name>` với đầy đủ cờ (`--group`, `--url`, `--app-exe`, `--workspace`, `--size-gib`, `--sha256`, `--allow-insecure-http`, `--auto-setup`, `--reinstall`, `--passphrase-stdin`), tự phân giải workspace theo `SUDO_USER` và quản lý passphrase qua `SecureKeyBuffer` riêng biệt cho bước provision và launch.
+  - `scripts/raol-app`: Wrapper Bash (`set -euo pipefail`, `chmod +x`) tự động cấp/thu hồi `xhost +SI:localuser:root` qua `trap`, hỗ trợ `--dry-run` và gọi `sudo -E .venv/bin/raol run "$@"`.
+  - `tests/unit/test_provisioner.py` & `tests/unit/test_cli_commands.py`: Bộ unit test TDD kiểm chứng luồng lần 1/lần 2, tái tạo `profile.toml`, `--reinstall`, từ chối `file://`/`http://`, sai SHA-256, Zip Slip, cleanup khi lỗi và `scripts/raol-app --dry-run`.
 - **Milestone 8 — Host Setup Script & Encrypted Snapshot Manager**:
   - `src/raol/core/errors.py` & `src/raol/core/__init__.py`: Bổ sung `SnapshotError(RuntimeError)` và export `SnapshotInfo`, `RestoredSnapshot`, `create_snapshot`, `list_snapshots`, `restore_snapshot`.
   - `src/raol/core/snapshot.py`: Triển khai quản lý snapshot dùng thư viện chuẩn (`tarfile`, `hashlib`, `json`, `datetime`, `pathlib`) đóng gói `manifest.json` + `profile.toml` + `image.luks` thành `<profile_name>-<YYYYMMDDTHHMMSSZ>.raol-snap.tar.gz`, liệt kê mới nhất trước, kiểm tra nghiêm ngặt `TarInfo` (chỉ file thường, chặn đường dẫn tuyệt đối, `..`, symlink, hardlink) và xác minh SHA-256 trước khi ghi file đích.

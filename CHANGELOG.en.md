@@ -7,6 +7,12 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 ## [Unreleased]
 
 ### Added
+- **Milestone 9 — One-Command Run & Idempotent Provisioner (`feat/m9-one-command-run`)**:
+  - `src/raol/core/errors.py` & `src/raol/core/__init__.py`: Added `ProvisioningError(RuntimeError)` and exported `AppProvisioner`, `DownloaderProtocol`, `ProvisionConfig`, `ProvisionResult`, `ProvisionerProtocol`, `UrllibDownloader`, and `resolve_default_workspace`.
+  - `src/raol/core/provisioner.py`: Implemented `UrllibDownloader` (enforcing `https://` by default, blocking `file://` and control characters, streaming 64 KiB chunks with SHA-256 verification) and `AppProvisioner.ensure_ready` (idempotent: runs `run_doctor`, creates sparse LUKS2 image via `stdin`, runs `mkfs.ext4`, installs `.exe`/`.msi`/`.zip` with Zip Slip protection, generates `run.sh` + `profile.toml`, supports `--reinstall`, always `unmount`s/`luksClose`s, and removes corrupt images on mid-flight failures).
+  - `src/raol/cli.py`: Added `raol run <name>` with flags (`--group`, `--url`, `--app-exe`, `--workspace`, `--size-gib`, `--sha256`, `--allow-insecure-http`, `--auto-setup`, `--reinstall`, `--passphrase-stdin`), `SUDO_USER`-aware default workspace resolution, and isolated `SecureKeyBuffer` instances for provisioning and launch.
+  - `scripts/raol-app`: Executable Bash wrapper (`set -euo pipefail`) managing `xhost +SI:localuser:root` via `trap`, supporting `--dry-run`, and invoking `sudo -E .venv/bin/raol run "$@"`.
+  - `tests/unit/test_provisioner.py` & `tests/unit/test_cli_commands.py`: TDD unit tests covering first/second run idempotency, `profile.toml` regeneration, `--reinstall`, `file://`/`http://` rejection, SHA-256 mismatch cleanup, Zip Slip protection, failure teardown, and `scripts/raol-app --dry-run`.
 - **Milestone 8 — Host Setup Script & Encrypted Snapshot Manager**:
   - `src/raol/core/errors.py` & `src/raol/core/__init__.py`: Added `SnapshotError(RuntimeError)` and exported `SnapshotInfo`, `RestoredSnapshot`, `create_snapshot`, `list_snapshots`, `restore_snapshot`.
   - `src/raol/core/snapshot.py`: Implemented stdlib-only (`tarfile`, `hashlib`, `json`, `datetime`, `pathlib`) snapshot manager packaging `manifest.json` + `profile.toml` + `image.luks` into `<profile_name>-<YYYYMMDDTHHMMSSZ>.raol-snap.tar.gz`, listing newest-first, strictly validating `TarInfo` members (regular files only, blocking absolute paths, `..`, symlinks, hardlinks), and verifying SHA-256 checksums before writing target files.

@@ -18,8 +18,11 @@ from raol.adapters import (
     SubprocessRuntimeAdapter,
 )
 from raol.core import (
+    AppProvisioner,
     EnvironmentProbeProtocol,
     LifecycleResult,
+    ProvisionConfig,
+    ProvisionerProtocol,
     SecureLifecycleManager,
     SnapshotError,
     build_default_profile,
@@ -29,6 +32,7 @@ from raol.core import (
     list_snapshots,
     load_app_profile,
     render_profile_toml,
+    resolve_default_workspace,
     restore_snapshot,
     run_doctor,
 )
@@ -55,6 +59,15 @@ def build_lifecycle_manager() -> SecureLifecycleManager:
         hypervisor=LibvirtHypervisorAdapter(runner),
         runtime=SubprocessRuntimeAdapter(),
         cleanup=LinuxCleanupAdapter(),
+    )
+
+
+def build_provisioner() -> AppProvisioner:
+    runner = SubprocessCommandRunner()
+    return AppProvisioner(
+        runner=runner,
+        luks=CryptsetupLuksAdapter(runner),
+        mount=LinuxMountAdapter(runner),
     )
 
 
@@ -200,6 +213,63 @@ def build_parser() -> argparse.ArgumentParser:
         "--force",
         action="store_true",
         help="Overwrite existing files in target directory",
+    )
+
+    run_parser = subparsers.add_parser(
+        "run",
+        help="Provision (if needed) and launch an application in one idempotent command",
+    )
+    run_parser.add_argument("name", help="Application name")
+    run_parser.add_argument(
+        "--group",
+        choices=group_choices,
+        default=ExecutionGroup.WINE_BOTTLES.value,
+        help="Execution group (default: wine_bottles)",
+    )
+    run_parser.add_argument(
+        "--url",
+        dest="installer_url",
+        help="HTTPS installer URL (.exe, .msi, or .zip)",
+    )
+    run_parser.add_argument(
+        "--app-exe",
+        dest="app_executable",
+        help="Executable path or name inside the sandbox",
+    )
+    run_parser.add_argument(
+        "--workspace",
+        help="Workspace directory for image.luks and profile.toml",
+    )
+    run_parser.add_argument(
+        "--size-gib",
+        type=int,
+        default=10,
+        help="Sparse LUKS2 image size in GiB (default: 10)",
+    )
+    run_parser.add_argument(
+        "--sha256",
+        dest="expected_sha256",
+        help="Expected SHA-256 hex digest for the downloaded installer",
+    )
+    run_parser.add_argument(
+        "--allow-insecure-http",
+        action="store_true",
+        help="Allow insecure http:// URLs when downloading installers",
+    )
+    run_parser.add_argument(
+        "--auto-setup",
+        action="store_true",
+        help="Run host setup callback if doctor checks fail",
+    )
+    run_parser.add_argument(
+        "--reinstall",
+        action="store_true",
+        help="Re-download and re-install into an existing LUKS2 image",
+    )
+    run_parser.add_argument(
+        "--passphrase-stdin",
+        action="store_true",
+        help="Read LUKS passphrase from standard input instead of interactive prompt",
     )
 
     return parser
@@ -431,9 +501,88 @@ def _handle_snapshot_restore(
     return 0
 
 
+def _handle_run(
+    *,
+    name: str,
+    group_arg: str,
+    installer_url: str | None,
+    app_executable: str | None,
+    workspace_arg: str | None,
+    size_gib: int,
+    expected_sha256: str | None,
+    allow_insecure_http: bool,
+    auto_setup: bool,
+    reinstall: bool,
+    passphrase_stdin: bool,
+    provisioner_factory: Callable[[], ProvisionerProtocol],
+    manager_factory: Callable[[], LifecycleRunnerProtocol],
+    passphrase_prompt: Callable[[str], str],
+    stdin: TextIO,
+) -> int:
+    workspace_dir = (
+        Path(workspace_arg) if workspace_arg is not None else resolve_default_workspace(name)
+    )
+    image_exists = (workspace_dir / "image.luks").exists()
+
+    if passphrase_stdin:
+        raw_secret = stdin.read().rstrip("\r\n")
+    else:
+        raw_secret = passphrase_prompt("Enter LUKS passphrase: ")
+        if not image_exists and raw_secret:
+            confirm_secret = passphrase_prompt("Confirm LUKS passphrase: ")
+            if confirm_secret != raw_secret:
+                raw_secret = ""
+                confirm_secret = ""
+                print("Passphrases do not match", file=sys.stderr)
+                return 1
+            confirm_secret = ""
+
+    if not raw_secret:
+        print("Passphrase must not be empty", file=sys.stderr)
+        return 1
+
+    config = ProvisionConfig(
+        name=name,
+        workspace_dir=workspace_dir,
+        group=ExecutionGroup(group_arg),
+        installer_url=installer_url,
+        app_executable=app_executable,
+        size_gib=size_gib,
+        expected_sha256=expected_sha256,
+        allow_insecure_http=allow_insecure_http,
+        auto_setup=auto_setup,
+        reinstall=reinstall,
+    )
+
+    secret_bytes = bytearray(raw_secret.encode("utf-8"))
+    raw_secret = ""
+
+    with SecureKeyBuffer(secret_bytes) as master_key:
+        try:
+            with SecureKeyBuffer(bytearray(master_key.buffer)) as prov_key:
+                provisioner = provisioner_factory()
+                provision_result = provisioner.ensure_ready(config, prov_key.buffer)
+
+            with SecureKeyBuffer(bytearray(master_key.buffer)) as launch_key:
+                manager = manager_factory()
+                lifecycle_result = manager.run(provision_result.profile, launch_key.buffer)
+        except Exception as exc:
+            secret_text = master_key.buffer.decode("utf-8", errors="ignore")
+            sanitized = _redact_secret(str(exc), secret_text)
+            print(f"Run failed: {sanitized}", file=sys.stderr)
+            return 1
+
+    print(
+        f"Session completed for {lifecycle_result.profile_name} "
+        f"(exit_code={lifecycle_result.exit_code})"
+    )
+    return lifecycle_result.exit_code
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
+    provisioner_factory: Callable[[], ProvisionerProtocol] = build_provisioner,
     manager_factory: Callable[[], LifecycleRunnerProtocol] = build_lifecycle_manager,
     passphrase_prompt: Callable[[str], str] = getpass.getpass,
     stdin: TextIO | None = None,
@@ -454,6 +603,25 @@ def main(
             profile_arg=args.profile,
             disk_source_arg=args.disk_source,
             passphrase_stdin=bool(args.passphrase_stdin),
+            manager_factory=manager_factory,
+            passphrase_prompt=passphrase_prompt,
+            stdin=effective_stdin,
+        )
+    if args.command == "run":
+        effective_stdin = stdin if stdin is not None else sys.stdin
+        return _handle_run(
+            name=args.name,
+            group_arg=args.group,
+            installer_url=args.installer_url,
+            app_executable=args.app_executable,
+            workspace_arg=args.workspace,
+            size_gib=args.size_gib,
+            expected_sha256=args.expected_sha256,
+            allow_insecure_http=bool(args.allow_insecure_http),
+            auto_setup=bool(args.auto_setup),
+            reinstall=bool(args.reinstall),
+            passphrase_stdin=bool(args.passphrase_stdin),
+            provisioner_factory=provisioner_factory,
             manager_factory=manager_factory,
             passphrase_prompt=passphrase_prompt,
             stdin=effective_stdin,

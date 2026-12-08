@@ -71,6 +71,8 @@ mount_point = "/mnt/raol/notepad"
 - `.venv/bin/raol snapshot create <profile.toml> --output-dir <dir> [--force]`: Package `profile.toml`, `image.luks`, and `manifest.json` (with SHA-256 checksums) into `.raol-snap.tar.gz`.
 - `.venv/bin/raol snapshot list <snapshot_dir> [--json]`: List snapshots in a directory sorted newest-first.
 - `.venv/bin/raol snapshot restore <archive.tar.gz> --target-dir <dir> [--force]`: Verify `TarInfo` safety and SHA-256 checksums before extracting `profile.toml` and `image.luks` to the target directory (exits with code `2` on validation errors, existing target files without `--force`, checksum mismatch, or invalid archives).
+- `.venv/bin/raol run <name> [--group ...] [--url ...] [--app-exe ...] [--workspace ...] [--size-gib ...] [--sha256 ...] [--allow-insecure-http] [--auto-setup] [--reinstall] [--passphrase-stdin]`: Check host prerequisites, create LUKS2 image and download/install app (when missing or with `--reinstall`), generate `profile.toml`, and launch via `SecureLifecycleManager` in one idempotent command.
+- `./scripts/raol-app [--dry-run] <name> [raol run options...]`: Wrapper that grants/revokes `xhost +SI:localuser:root` via `trap` and runs `sudo -E .venv/bin/raol run "$@"`.
 
 ## 6. Host Dependency Setup (Debian/Ubuntu)
 
