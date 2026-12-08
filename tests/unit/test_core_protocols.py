@@ -59,6 +59,9 @@ class FakeRuntimeAdapter:
     def terminate(self, pid: int) -> None:
         return None
 
+    def get_exit_code(self, pid: int) -> int | None:
+        return 0
+
 
 class FakeCleanupAdapter:
     def zeroize_buffer(self, secret: bytearray) -> None:
@@ -115,6 +118,7 @@ def test_system_protocols_accept_conforming_adapters() -> None:
     hypervisor.stop(profile.name)
     assert runtime.launch(profile) == 200
     assert runtime.is_running(200) is False
+    assert runtime.get_exit_code(200) == 0
     runtime.terminate(200)
     cleanup.zeroize_buffer(bytearray(b"secret"))
     cleanup.drop_page_caches()

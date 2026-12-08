@@ -40,6 +40,8 @@ class RuntimeAdapterProtocol(Protocol):
 
     def terminate(self, pid: int) -> None: ...
 
+    def get_exit_code(self, pid: int) -> int | None: ...
+
 
 @runtime_checkable
 class CleanupAdapterProtocol(Protocol):

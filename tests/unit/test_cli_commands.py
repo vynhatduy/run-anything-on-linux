@@ -50,9 +50,11 @@ class _FakeLifecycleManager:
         self,
         *,
         error_to_raise: Exception | None = None,
+        exit_code: int = 0,
     ) -> None:
         self.calls: list[tuple[AppProfile, bytes, Path | None]] = []
         self._error_to_raise = error_to_raise
+        self._exit_code = exit_code
 
     def run(
         self,
@@ -66,7 +68,7 @@ class _FakeLifecycleManager:
             raise self._error_to_raise
         return LifecycleResult(
             profile_name=profile.name,
-            exit_code=0,
+            exit_code=self._exit_code,
             pid=9999,
             completed_steps=("luks_open", "runtime_wait"),
             teardown_steps=("unmount", "luks_close"),
@@ -146,6 +148,25 @@ def test_cli_launch_with_passphrase_stdin_and_disk_source(
     assert seen_disk == disk_path
     assert "ultra-secret-pass" not in captured.out
     assert "ultra-secret-pass" not in captured.err
+    assert "Session completed for notepad-plus (exit_code=0)" in captured.out
+
+
+def test_cli_launch_propagates_nonzero_exit_code(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    profile_path = _write_valid_profile(tmp_path / "app.toml")
+    fake_manager = _FakeLifecycleManager(exit_code=42)
+
+    code = main(
+        ["launch", str(profile_path), "--passphrase-stdin"],
+        manager_factory=lambda: fake_manager,
+        stdin=io.StringIO("ultra-secret-pass\n"),
+    )
+    captured = capsys.readouterr()
+
+    assert code == 42
+    assert "Session completed for notepad-plus (exit_code=42)" in captured.out
 
 
 def test_cli_launch_with_prompt_and_zero_leak_on_error(

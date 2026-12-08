@@ -46,9 +46,16 @@ class _RecordingRunner:
 
 
 class _FakeProcess:
-    def __init__(self, pid: int, *, poll_sequence: list[int | None] | None = None) -> None:
+    def __init__(
+        self,
+        pid: int,
+        *,
+        poll_sequence: list[int | None] | None = None,
+        wait_returncode: int = 0,
+    ) -> None:
         self.pid = pid
         self._poll_sequence = list(poll_sequence) if poll_sequence is not None else [None]
+        self._wait_returncode = wait_returncode
         self.terminated = False
         self.killed = False
         self.wait_calls = 0
@@ -66,7 +73,7 @@ class _FakeProcess:
 
     def wait(self, timeout: float | None = None) -> int:
         self.wait_calls += 1
-        return 0
+        return self._wait_returncode
 
 
 def _sample_profile(group: ExecutionGroup = ExecutionGroup.WINE_BOTTLES) -> AppProfile:
@@ -202,7 +209,7 @@ def test_libvirt_hypervisor_adapter_errors() -> None:
 
 def test_subprocess_runtime_adapter_lifecycle_with_injected_popen() -> None:
     spawned: list[tuple[list[str], dict[str, object]]] = []
-    fake_proc = _FakeProcess(pid=4242, poll_sequence=[None, 0])
+    fake_proc = _FakeProcess(pid=4242, poll_sequence=[None, None, 0])
 
     def fake_popen(args: list[str], **kwargs: object) -> _FakeProcess:
         spawned.append((args, kwargs))
@@ -217,12 +224,26 @@ def test_subprocess_runtime_adapter_lifecycle_with_injected_popen() -> None:
     assert spawned[0][1]["shell"] is False
 
     assert adapter.is_running(pid) is True
+    assert adapter.get_exit_code(pid) is None
     assert adapter.is_running(pid) is False
+    assert adapter.get_exit_code(pid) == 0
 
-    pid_two = adapter.launch(profile)
-    adapter.terminate(pid_two)
-    assert fake_proc.terminated is True
-    assert fake_proc.wait_calls >= 1
+    failing_proc = _FakeProcess(pid=4343, poll_sequence=[None, None, 42])
+    failing_adapter = SubprocessRuntimeAdapter(popen_factory=lambda args, **kwargs: failing_proc)
+    failing_pid = failing_adapter.launch(profile)
+    assert failing_adapter.is_running(failing_pid) is True
+    assert failing_adapter.get_exit_code(failing_pid) is None
+    assert failing_adapter.is_running(failing_pid) is False
+    assert failing_adapter.get_exit_code(failing_pid) == 42
+
+    term_proc = _FakeProcess(pid=4444, wait_returncode=143)
+    term_adapter = SubprocessRuntimeAdapter(popen_factory=lambda args, **kwargs: term_proc)
+    pid_two = term_adapter.launch(profile)
+    term_adapter.terminate(pid_two)
+    assert term_proc.terminated is True
+    assert term_proc.wait_calls >= 1
+    assert term_adapter.get_exit_code(pid_two) == 143
+    assert term_adapter.get_exit_code(999999) is None
 
 
 def test_subprocess_runtime_adapter_handles_timeout_and_os_error() -> None:
@@ -252,3 +273,6 @@ def test_subprocess_runtime_adapter_handles_timeout_and_os_error() -> None:
 
     with pytest.raises(DomainValidationError, match="pid"):
         failing_adapter.terminate(-1)
+
+    with pytest.raises(DomainValidationError, match="pid"):
+        failing_adapter.get_exit_code(0)

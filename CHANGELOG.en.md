@@ -48,6 +48,12 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 - TDD smoke test for `raol --version` in `tests/unit/test_cli_smoke.py`.
 - `CHANGELOG.md` and `CHANGELOG.en.md` to record all project changes.
 
+### Fixed
+- **Propagate child process exit code (`fix/propagate-child-exit-code`)**:
+  - `src/raol/core/protocols.py` & `src/raol/adapters/runtime.py`: Added `RuntimeAdapterProtocol.get_exit_code(pid) -> int | None`; `SubprocessRuntimeAdapter` records `returncode` when `is_running(pid)` observes `poll() is not None` or after `terminate(pid)` and returns it via `get_exit_code(pid)` (`None` if still running or unknown `pid`).
+  - `src/raol/core/lifecycle.py` & `src/raol/cli.py`: `SecureLifecycleManager.run()` retrieves the child exit code via `runtime.get_exit_code(pid)` (falling back to `0` if `None`) and returns it in `LifecycleResult.exit_code`, allowing `raol launch` to print and return the actual child exit code.
+  - `tests/unit/` & `tests/integration/test_loopback_staging.py`: Updated fakes/spies and unit tests for `RuntimeAdapterProtocol`, `SubprocessRuntimeAdapter`, `SecureLifecycleManager`, `raol launch`, and `test_loopback_staging_app_failure_still_cleans_up` (asserting `/bin/false` yields `exit_code == 1` with zero-residue cleanup).
+
 ### Changed
 - Synchronized `README.md`, `README.en.md`, `docs/vi/architecture.md`, `docs/en/architecture.md`, `docs/vi/development-guide.md`, and `docs/en/development-guide.md` with Milestone 6 (`raol doctor`, `raol init`).
 - Synchronized `README.md`, `README.en.md`, `docs/vi/architecture.md`, `docs/en/architecture.md`, `docs/vi/development-guide.md`, and `docs/en/development-guide.md` with Milestone 5 details, sample `profile.toml`, and `raol` CLI usage.
