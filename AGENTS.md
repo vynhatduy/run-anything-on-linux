@@ -146,7 +146,7 @@ Additional rules:
 
 ### Tiếng Việt
 - Không commit trực tiếp vào `main` hoặc `master` nếu không được chỉ định; chỉ push khi được yêu cầu hoặc cho phép.
-- Sau khi hoàn thành một task (và toàn bộ test/lint/type-check đã pass), bắt buộc commit các thay đổi lên nhánh làm việc theo chuẩn **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`).
+- Sau khi hoàn thành **mỗi prompt hoặc task** (và toàn bộ test/lint/type-check liên quan đã pass), bắt buộc stage và commit các thay đổi lên nhánh làm việc theo chuẩn **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`), trừ khi người dùng yêu cầu rõ ràng giữ lại chưa commit.
 - Khi thực hiện merge vào `main` (ví dụ: `git merge --no-ff`), bắt buộc phải có **tiêu đề (title)** và **mô tả (description)** rõ ràng tóm tắt phạm vi thay đổi và kết quả kiểm chứng.
 - Kiểm tra `git diff` và `git status` trước khi kết thúc task.
 - Không dùng `git push --force`, `git reset --hard`, `git clean -fd` hoặc sửa lịch sử Git khi chưa được phép.
@@ -154,7 +154,7 @@ Additional rules:
 
 ### English
 - Do not commit directly to `main` or `master` unless explicitly instructed; only push when requested or permitted.
-- After completing a task (once all tests, lint, and type checks pass), always commit changes on the working branch following standard **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`).
+- After completing **each prompt or task** (once all relevant tests, lint, and type checks pass), always stage and commit changes on the working branch following standard **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`), unless explicitly instructed by the user to hold the commit.
 - When merging into `main` (e.g., `git merge --no-ff`), always include a clear **title** and **description** summarizing the scope of changes and verification results.
 - Inspect `git diff` and `git status` before completing a task.
 - Never run `git push --force`, `git reset --hard`, `git clean -fd`, or rewrite Git history without explicit permission.
