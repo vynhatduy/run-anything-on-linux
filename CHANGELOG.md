@@ -7,6 +7,11 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 ## [Unreleased]
 
 ### Added
+- **Milestone 1 — Domain Models, Security Validation & System Protocols**:
+  - `src/raol/domain/errors.py`: Ngoại lệ `DomainValidationError(ValueError)`.
+  - `src/raol/domain/models.py` & `src/raol/domain/__init__.py`: Các model bất biến (`@dataclass(frozen=True, slots=True)`) gồm `ExecutionGroup`, `FirewallPolicy`, `ResourceLimits`, `LuksVolumeConfig`, `AppProfile` với kiểm tra biên bảo mật tại `__post_init__`.
+  - `src/raol/core/protocols.py`: Các `typing.Protocol` cho `LuksAdapterProtocol` (khóa `bytearray`), `MountAdapterProtocol`, `FirewallAdapterProtocol`, `HypervisorAdapterProtocol`, `RuntimeAdapterProtocol`, `CleanupAdapterProtocol`.
+  - `tests/unit/test_domain_models.py` & `tests/unit/test_core_protocols.py`: Bộ unit test TDD bao phủ happy path, security edge cases và tính bất biến.
 - **ADR 0002** (`docs/vi/adr/0002-product-specification-and-tech-stack.md`, `docs/en/adr/0002-product-specification-and-tech-stack.md`): Chốt đặc tả sản phẩm `raol` (3 nhóm backend: Wine/Bottles, Proton/Lutris, KVM/QEMU + WinApps), mô hình bảo mật (tường lửa `nftables` 2 cổng, giới hạn tài nguyên cứng `libvirt`/Cgroups, mã hóa LUKS giữ khóa chỉ trong RAM, vòng đời tự dọn dẹp ephemeral) và tech stack Python 3.12 (`pyproject.toml`, `pytest`, `ruff`, `mypy`).
 - Cấu hình dự án Python tại `pyproject.toml` với `pytest`, `ruff`, `mypy` (strict mode) và entrypoint CLI `raol`.
 - Khung thư mục modular `src/raol/` (`domain/`, `core/`, `adapters/`, `cli.py`) và `tests/unit/`.
@@ -14,6 +19,7 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 - File `CHANGELOG.md` và `CHANGELOG.en.md` để lưu vết toàn bộ thay đổi.
 
 ### Changed
+- Cập nhật đồng bộ `docs/vi/architecture.md` và `docs/en/architecture.md` bổ sung chi tiết domain models và system protocols của Milestone 1.
 - Cập nhật `.gitignore` bổ sung các artifacts của Python (`.venv/`, `__pycache__/`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `build/`, `dist/`).
 - Cập nhật đồng bộ `README.md`, `README.en.md` và các tài liệu trong `docs/vi/`, `docs/en/` theo ADR 0002 và trạng thái Milestone 0.
 - Bổ sung quy định bắt buộc commit theo chuẩn Conventional Commits sau mỗi task và yêu cầu tiêu đề + mô tả khi merge vào `main` (`AGENTS.md`, `docs/vi/development-guide.md`, `docs/en/development-guide.md`).

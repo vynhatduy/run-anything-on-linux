@@ -7,6 +7,11 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 ## [Unreleased]
 
 ### Added
+- **Milestone 1 — Domain Models, Security Validation & System Protocols**:
+  - `src/raol/domain/errors.py`: `DomainValidationError(ValueError)` exception.
+  - `src/raol/domain/models.py` & `src/raol/domain/__init__.py`: Immutable `@dataclass(frozen=True, slots=True)` models (`ExecutionGroup`, `FirewallPolicy`, `ResourceLimits`, `LuksVolumeConfig`, `AppProfile`) with security boundary validation in `__post_init__`.
+  - `src/raol/core/protocols.py`: `typing.Protocol` interfaces for `LuksAdapterProtocol` (`bytearray` passphrase), `MountAdapterProtocol`, `FirewallAdapterProtocol`, `HypervisorAdapterProtocol`, `RuntimeAdapterProtocol`, and `CleanupAdapterProtocol`.
+  - `tests/unit/test_domain_models.py` & `tests/unit/test_core_protocols.py`: TDD unit test suite covering happy paths, security edge cases, and immutability.
 - **ADR 0002** (`docs/en/adr/0002-product-specification-and-tech-stack.md`, `docs/vi/adr/0002-product-specification-and-tech-stack.md`): Confirmed `raol` product specification (3 backend groups: Wine/Bottles, Proton/Lutris, KVM/QEMU + WinApps), security model (2-port `nftables` isolated firewall, `libvirt`/Cgroups hard resource limits, RAM-only LUKS key handling, ephemeral cleanup lifecycle), and Python 3.12 tech stack (`pyproject.toml`, `pytest`, `ruff`, `mypy`).
 - Python project configuration in `pyproject.toml` with `pytest`, `ruff`, `mypy` (strict mode), and `raol` CLI entrypoint.
 - Modular package skeleton `src/raol/` (`domain/`, `core/`, `adapters/`, `cli.py`) and `tests/unit/`.
@@ -14,6 +19,7 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 - `CHANGELOG.md` and `CHANGELOG.en.md` to record all project changes.
 
 ### Changed
+- Synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` with Milestone 1 domain models and system protocols.
 - Updated `.gitignore` with Python environment and tool cache exclusions (`.venv/`, `__pycache__/`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `build/`, `dist/`).
 - Synchronized `README.md`, `README.en.md`, and `docs/vi/`, `docs/en/` with ADR 0002 and Milestone 0 status.
 - Added mandatory post-task Conventional Commits rule and merge-to-`main` title + description requirement (`AGENTS.md`, `docs/vi/development-guide.md`, `docs/en/development-guide.md`).
