@@ -145,16 +145,16 @@ Additional rules:
 ## 9. Quy tắc Git và Worktree / Git and Worktree Rules
 
 ### Tiếng Việt
-- Không commit trực tiếp vào `main` hoặc `master` nếu không được chỉ định; chỉ push khi được yêu cầu hoặc cho phép.
-- Sau khi hoàn thành **mỗi prompt hoặc task** (và toàn bộ test/lint/type-check liên quan đã pass), bắt buộc stage và commit các thay đổi lên nhánh làm việc theo chuẩn **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`), trừ khi người dùng yêu cầu rõ ràng giữ lại chưa commit.
+- Không commit trực tiếp vào `main` hoặc `master` nếu không được chỉ định.
+- Sau khi hoàn thành **mỗi prompt hoặc task** (và toàn bộ test/lint/type-check liên quan đã pass), bắt buộc thực hiện báo cáo kết quả, stage và commit các thay đổi lên nhánh làm việc theo chuẩn **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`), sau đó **đẩy (push) nhánh làm việc lên remote (`origin <branch>`)**, trừ khi người dùng yêu cầu rõ ràng giữ lại chưa commit/push.
 - Khi thực hiện merge vào `main` (ví dụ: `git merge --no-ff`), bắt buộc phải có **tiêu đề (title)** và **mô tả (description)** rõ ràng tóm tắt phạm vi thay đổi và kết quả kiểm chứng.
 - Kiểm tra `git diff` và `git status` trước khi kết thúc task.
 - Không dùng `git push --force`, `git reset --hard`, `git clean -fd` hoặc sửa lịch sử Git khi chưa được phép.
 - Khi nhiều phiên hoặc nhiều Agent chạy song song, bắt buộc dùng `git worktree` với worktree riêng, branch riêng và phạm vi file riêng biệt. Không để nhiều Agent sửa chung một working directory.
 
 ### English
-- Do not commit directly to `main` or `master` unless explicitly instructed; only push when requested or permitted.
-- After completing **each prompt or task** (once all relevant tests, lint, and type checks pass), always stage and commit changes on the working branch following standard **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`), unless explicitly instructed by the user to hold the commit.
+- Do not commit directly to `main` or `master` unless explicitly instructed.
+- After completing **each prompt or task** (once all relevant tests, lint, and type checks pass), always provide the completion report, stage and commit changes on the working branch following standard **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`), and **push the working branch to remote (`origin <branch>`)**, unless explicitly instructed by the user to hold the commit/push.
 - When merging into `main` (e.g., `git merge --no-ff`), always include a clear **title** and **description** summarizing the scope of changes and verification results.
 - Inspect `git diff` and `git status` before completing a task.
 - Never run `git push --force`, `git reset --hard`, `git clean -fd`, or rewrite Git history without explicit permission.
