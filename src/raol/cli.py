@@ -1,5 +1,6 @@
 import argparse
 import getpass
+import json
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -16,9 +17,19 @@ from raol.adapters import (
     SubprocessCommandRunner,
     SubprocessRuntimeAdapter,
 )
-from raol.core import LifecycleResult, SecureLifecycleManager, load_app_profile
+from raol.core import (
+    EnvironmentProbeProtocol,
+    LifecycleResult,
+    SecureLifecycleManager,
+    build_default_profile,
+    doctor_report_to_dict,
+    format_doctor_report,
+    load_app_profile,
+    render_profile_toml,
+    run_doctor,
+)
 from raol.core.generators import generate_desktop_entry
-from raol.domain import AppProfile, DomainValidationError
+from raol.domain import AppProfile, DomainValidationError, ExecutionGroup
 
 
 class LifecycleRunnerProtocol(Protocol):
@@ -84,6 +95,57 @@ def build_parser() -> argparse.ArgumentParser:
         "--passphrase-stdin",
         action="store_true",
         help="Read LUKS passphrase from standard input instead of interactive prompt",
+    )
+
+    group_choices = [group.value for group in ExecutionGroup]
+
+    doctor_parser = subparsers.add_parser(
+        "doctor",
+        help="Check host environment prerequisites and privileges",
+    )
+    doctor_parser.add_argument(
+        "--group",
+        choices=group_choices,
+        help="Target execution group to validate",
+    )
+    doctor_parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="json_output",
+        help="Output report as JSON",
+    )
+
+    init_parser = subparsers.add_parser(
+        "init",
+        help="Generate a default TOML application profile",
+    )
+    init_parser.add_argument("name", help="Application profile name")
+    init_parser.add_argument(
+        "--group",
+        required=True,
+        choices=group_choices,
+        help="Execution group for the profile",
+    )
+    init_parser.add_argument(
+        "--output",
+        help="Output TOML file path (defaults to stdout)",
+    )
+    init_parser.add_argument(
+        "--image-path",
+        help="Override LUKS image path",
+    )
+    init_parser.add_argument(
+        "--mount-point",
+        help="Override mount point path",
+    )
+    init_parser.add_argument(
+        "--executable",
+        help="Override executable command or path",
+    )
+    init_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite output file if it already exists",
     )
 
     return parser
@@ -179,12 +241,73 @@ def _handle_launch(
     return result.exit_code
 
 
+def _handle_doctor(
+    *,
+    group_arg: str | None,
+    json_output: bool,
+    probe: EnvironmentProbeProtocol | None,
+) -> int:
+    group = ExecutionGroup(group_arg) if group_arg is not None else None
+    report = run_doctor(group=group, probe=probe)
+    if json_output:
+        print(json.dumps(doctor_report_to_dict(report), indent=2))
+    else:
+        print(format_doctor_report(report))
+    return 0 if report.ok else 1
+
+
+def _handle_init(
+    *,
+    name: str,
+    group_arg: str,
+    output_arg: str | None,
+    image_path_arg: str | None,
+    mount_point_arg: str | None,
+    executable_arg: str | None,
+    force: bool,
+) -> int:
+    try:
+        profile = build_default_profile(
+            name,
+            ExecutionGroup(group_arg),
+            image_path=Path(image_path_arg) if image_path_arg is not None else None,
+            mount_point=Path(mount_point_arg) if mount_point_arg is not None else None,
+            executable=executable_arg,
+        )
+        toml_content = render_profile_toml(profile)
+    except DomainValidationError as exc:
+        print(f"Init error: {exc}", file=sys.stderr)
+        return 1
+
+    if output_arg is None:
+        sys.stdout.write(toml_content)
+        return 0
+
+    output_path = Path(output_arg)
+    if output_path.exists() and not force:
+        print(
+            f"Output file '{output_path}' already exists; pass --force to overwrite",
+            file=sys.stderr,
+        )
+        return 2
+
+    try:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(toml_content, encoding="utf-8")
+    except OSError as exc:
+        print(f"Failed to write profile '{output_path}': {exc}", file=sys.stderr)
+        return 1
+    print(f"Initialized profile at {output_path}")
+    return 0
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
     manager_factory: Callable[[], LifecycleRunnerProtocol] = build_lifecycle_manager,
     passphrase_prompt: Callable[[str], str] = getpass.getpass,
     stdin: TextIO | None = None,
+    probe: EnvironmentProbeProtocol | None = None,
 ) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -204,6 +327,22 @@ def main(
             manager_factory=manager_factory,
             passphrase_prompt=passphrase_prompt,
             stdin=effective_stdin,
+        )
+    if args.command == "doctor":
+        return _handle_doctor(
+            group_arg=args.group,
+            json_output=bool(args.json_output),
+            probe=probe,
+        )
+    if args.command == "init":
+        return _handle_init(
+            name=args.name,
+            group_arg=args.group,
+            output_arg=args.output,
+            image_path_arg=args.image_path,
+            mount_point_arg=args.mount_point,
+            executable_arg=args.executable,
+            force=bool(args.force),
         )
     parser.print_help()
     return 1

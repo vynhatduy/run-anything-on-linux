@@ -17,12 +17,14 @@
   2. **Hard Resource Limits (`libvirt` + Linux Cgroups)**: Enforce `<cputune>` pinning & quota, `<memtune>` `hard_limit`, and `<iotune>` read/write/IOPS throttling.
   3. **Full Encryption (LUKS)**: Store VM/sandbox data inside LUKS volumes; only the Secure Launcher holds the key in RAM and passes it via `stdin` pipe to `cryptsetup`, never writing keys to disk.
   4. **Ephemeral Lifecycle**: Unlock → Mount → Apply Firewall → Start VM/App → Monitor PID → Immediately upon exit, stop signal, or error, force-terminate process/VM, clear RAM cache, unmount, run `cryptsetup luksClose`, and destroy the key in RAM.
-- Current scope (**Milestone 5 - System Adapters, TOML Loader, `.desktop` Generator & CLI**): Completed domain models, generators (`nftables`, `libvirt`, `.desktop`), TOML profile loader (`load_app_profile`), all 6 system adapters (`cryptsetup`, `mount`, `nft`, `virsh`, `subprocess`, `cleanup`), ephemeral lifecycle orchestrator (`SecureLifecycleManager`), and `raol` CLI (`--version`, `validate`, `export-desktop`, `launch`).
+- Current scope (**Milestone 6 - Environment Doctor & Profile Scaffolder**): Completed domain models, generators (`nftables`, `libvirt`, `.desktop`), TOML profile loader (`load_app_profile`), environment doctor (`run_doctor`), profile scaffolder (`build_default_profile`, `render_profile_toml`), all 6 system adapters (`cryptsetup`, `mount`, `nft`, `virsh`, `subprocess`, `cleanup`), ephemeral lifecycle orchestrator (`SecureLifecycleManager`), and `raol` CLI (`--version`, `doctor`, `init`, `validate`, `export-desktop`, `launch`).
 
 ## 3. Main Features
 
-- **Implemented (Milestones 0 – 5)**:
-  - `raol` CLI: `--version`, `validate <profile.toml>`, `export-desktop <profile.toml> [--output <path>]`, `launch <profile.toml> [--disk-source <path>] [--passphrase-stdin]`.
+- **Implemented (Milestones 0 – 6)**:
+  - `raol` CLI: `--version`, `doctor [--group {wine_bottles,proton_lutris,kvm_winapps}] [--json]`, `init <name> --group <group> [--output <path>] [--image-path <path>] [--mount-point <path>] [--executable <cmd>] [--force]`, `validate <profile.toml>`, `export-desktop <profile.toml> [--output <path>]`, `launch <profile.toml> [--disk-source <path>] [--passphrase-stdin]`.
+  - Environment Doctor (`src/raol/core/doctor.py`) checking host prerequisites (`cryptsetup`, `mount`, `umount`, `nft`, `virsh`, `/dev/kvm`, `wine`/`bottles-cli`, `lutris`) and `euid` privileges.
+  - Profile Scaffolder (`src/raol/core/scaffold.py`) building valid default profiles and rendering safe TOML for every `ExecutionGroup`.
   - TOML Profile Loader (`src/raol/core/config.py`) with strict type and security boundary validation.
   - Generators (`nftables` 2-port firewall, `libvirt` isolated network & domain XML, XDG `.desktop` entry).
   - System Adapters (`CryptsetupLuksAdapter`, `LinuxMountAdapter`, `NftablesFirewallAdapter`, `LibvirtHypervisorAdapter`, `SubprocessRuntimeAdapter`, `LinuxCleanupAdapter`) and `SecureLifecycleManager`.
@@ -97,6 +99,8 @@ Main CLI commands:
 ```bash
 .venv/bin/raol --version
 .venv/bin/python -m raol --version
+.venv/bin/raol doctor
+.venv/bin/raol init notepad-plus --group wine_bottles --output profile.toml
 .venv/bin/raol validate profile.toml
 .venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop
 .venv/bin/raol launch profile.toml

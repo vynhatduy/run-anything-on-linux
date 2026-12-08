@@ -17,12 +17,14 @@
   2. **Giới hạn tài nguyên cứng (`libvirt` + Linux Cgroups)**: Áp dụng `<cputune>` pinning & quota, `<memtune>` `hard_limit`, `<iotune>` read/write/IOPS throttling.
   3. **Mã hóa toàn phần (LUKS)**: Dữ liệu máy ảo/sandbox nằm trên phân vùng LUKS; chỉ Secure Launcher giữ khóa trong RAM và truyền qua `stdin` pipe tới `cryptsetup`, tuyệt đối không ghi khóa xuống ổ cứng.
   4. **Vòng đời tự dọn dẹp (Ephemeral Lifecycle)**: Unlock → Mount → Apply Firewall → Start VM/App → Giám sát PID → Ngay khi tắt/nhận tín hiệu dừng/lỗi, tự động ép tắt tiến trình/VM, xóa cache RAM, unmount, `cryptsetup luksClose` và hủy khóa trong RAM.
-- Phạm vi hiện tại (**Milestone 5 - System Adapters, TOML Loader, `.desktop` Generator & CLI**): Hoàn tất nền tảng domain, generator (`nftables`, `libvirt`, `.desktop`), bộ nạp cấu hình TOML (`load_app_profile`), đầy đủ 6 system adapter (`cryptsetup`, `mount`, `nft`, `virsh`, `subprocess`, `cleanup`), điều phối vòng đời ephemeral (`SecureLifecycleManager`) và CLI `raol` (`--version`, `validate`, `export-desktop`, `launch`).
+- Phạm vi hiện tại (**Milestone 6 - Environment Doctor & Profile Scaffolder**): Hoàn tất nền tảng domain, generator (`nftables`, `libvirt`, `.desktop`), bộ nạp cấu hình TOML (`load_app_profile`), bộ kiểm tra môi trường (`run_doctor`), bộ khởi tạo profile (`build_default_profile`, `render_profile_toml`), đầy đủ 6 system adapter (`cryptsetup`, `mount`, `nft`, `virsh`, `subprocess`, `cleanup`), điều phối vòng đời ephemeral (`SecureLifecycleManager`) và CLI `raol` (`--version`, `doctor`, `init`, `validate`, `export-desktop`, `launch`).
 
 ## 3. Các chức năng chính
 
-- **Đã triển khai (Milestone 0 – 5)**:
-  - CLI `raol`: `--version`, `validate <profile.toml>`, `export-desktop <profile.toml> [--output <path>]`, `launch <profile.toml> [--disk-source <path>] [--passphrase-stdin]`.
+- **Đã triển khai (Milestone 0 – 6)**:
+  - CLI `raol`: `--version`, `doctor [--group {wine_bottles,proton_lutris,kvm_winapps}] [--json]`, `init <name> --group <group> [--output <path>] [--image-path <path>] [--mount-point <path>] [--executable <cmd>] [--force]`, `validate <profile.toml>`, `export-desktop <profile.toml> [--output <path>]`, `launch <profile.toml> [--disk-source <path>] [--passphrase-stdin]`.
+  - Environment Doctor (`src/raol/core/doctor.py`) kiểm tra các công cụ hệ thống (`cryptsetup`, `mount`, `umount`, `nft`, `virsh`, `/dev/kvm`, `wine`/`bottles-cli`, `lutris`) và quyền `euid`.
+  - Profile Scaffolder (`src/raol/core/scaffold.py`) khởi tạo cấu hình mặc định hợp lệ và xuất TOML an toàn theo từng `ExecutionGroup`.
   - TOML Profile Loader (`src/raol/core/config.py`) kiểm tra chặt kiểu dữ liệu và biên bảo mật.
   - Generators (`nftables` 2-port firewall, `libvirt` isolated network & domain XML, XDG `.desktop` entry).
   - System Adapters (`CryptsetupLuksAdapter`, `LinuxMountAdapter`, `NftablesFirewallAdapter`, `LibvirtHypervisorAdapter`, `SubprocessRuntimeAdapter`, `LinuxCleanupAdapter`) và `SecureLifecycleManager`.
@@ -97,6 +99,8 @@ Các lệnh CLI chính:
 ```bash
 .venv/bin/raol --version
 .venv/bin/python -m raol --version
+.venv/bin/raol doctor
+.venv/bin/raol init notepad-plus --group wine_bottles --output profile.toml
 .venv/bin/raol validate profile.toml
 .venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop
 .venv/bin/raol launch profile.toml

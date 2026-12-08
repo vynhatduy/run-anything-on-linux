@@ -1,11 +1,17 @@
 import io
+import json
 from pathlib import Path
 
 import pytest
 
 from raol.cli import build_lifecycle_manager, build_parser, main
-from raol.core import LifecycleExecutionError, LifecycleResult, SecureLifecycleManager
-from raol.domain import AppProfile
+from raol.core import (
+    LifecycleExecutionError,
+    LifecycleResult,
+    SecureLifecycleManager,
+    load_app_profile,
+)
+from raol.domain import AppProfile, ExecutionGroup
 
 
 def _write_valid_profile(path: Path) -> Path:
@@ -182,3 +188,118 @@ def test_cli_launch_rejects_empty_passphrase(
     assert code == 1
     assert len(fake_manager.calls) == 0
     assert "Passphrase must not be empty" in captured.err
+
+
+class _FakeCliProbe:
+    def __init__(
+        self,
+        *,
+        commands: set[str],
+        existing_paths: set[Path] | None = None,
+        rw_paths: set[Path] | None = None,
+        euid: int = 0,
+    ) -> None:
+        self._commands = commands
+        self._existing_paths = existing_paths if existing_paths is not None else set()
+        self._rw_paths = rw_paths if rw_paths is not None else set()
+        self._euid = euid
+
+    def which(self, command: str) -> str | None:
+        if command in self._commands:
+            return f"/usr/bin/{command}"
+        return None
+
+    def path_exists(self, path: Path) -> bool:
+        return path in self._existing_paths
+
+    def path_readable_writable(self, path: Path) -> bool:
+        return path in self._rw_paths
+
+    def geteuid(self) -> int:
+        return self._euid
+
+
+def test_cli_doctor_text_and_json_exit_codes(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    healthy_probe = _FakeCliProbe(
+        commands={"cryptsetup", "mount", "umount", "nft", "virsh", "wine", "lutris"},
+        existing_paths={Path("/dev/kvm")},
+        rw_paths={Path("/dev/kvm")},
+        euid=0,
+    )
+    ok_code = main(["doctor"], probe=healthy_probe)
+    ok_captured = capsys.readouterr()
+    assert ok_code == 0
+    assert "cryptsetup" in ok_captured.out
+
+    json_code = main(
+        ["doctor", "--group", "kvm_winapps", "--json"],
+        probe=healthy_probe,
+    )
+    json_captured = capsys.readouterr()
+    assert json_code == 0
+    payload = json.loads(json_captured.out)
+    assert payload["ok"] is True
+    assert payload["group"] == ExecutionGroup.KVM_WINAPPS.value
+
+    failing_probe = _FakeCliProbe(
+        commands={"cryptsetup", "mount", "umount", "nft"},
+        euid=0,
+    )
+    fail_code = main(
+        ["doctor", "--group", "kvm_winapps"],
+        probe=failing_probe,
+    )
+    fail_captured = capsys.readouterr()
+    assert fail_code == 1
+    assert "FAIL" in fail_captured.out
+
+
+def test_cli_init_stdout_and_output_overwrite_guard(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    stdout_code = main(["init", "my-app", "--group", "wine_bottles"])
+    stdout_captured = capsys.readouterr()
+    assert stdout_code == 0
+    assert 'name = "my-app"' in stdout_captured.out
+    assert 'group = "wine_bottles"' in stdout_captured.out
+
+    out_path = tmp_path / "my-app.toml"
+    write_code = main(
+        [
+            "init",
+            "my-app",
+            "--group",
+            "proton_lutris",
+            "--output",
+            str(out_path),
+            "--image-path",
+            "/var/lib/raol/custom.img",
+            "--mount-point",
+            "/mnt/raol/custom",
+            "--executable",
+            "/mnt/raol/custom/game.exe",
+        ]
+    )
+    write_captured = capsys.readouterr()
+    assert write_code == 0
+    assert out_path.exists()
+    assert str(out_path) in write_captured.out
+    loaded = load_app_profile(out_path)
+    assert loaded.group is ExecutionGroup.PROTON_LUTRIS
+    assert loaded.storage.image_path == Path("/var/lib/raol/custom.img")
+
+    refuse_code = main(["init", "my-app", "--group", "kvm_winapps", "--output", str(out_path)])
+    refuse_captured = capsys.readouterr()
+    assert refuse_code == 2
+    assert refuse_captured.err != ""
+    assert load_app_profile(out_path).group is ExecutionGroup.PROTON_LUTRIS
+
+    force_code = main(
+        ["init", "my-app", "--group", "kvm_winapps", "--output", str(out_path), "--force"]
+    )
+    capsys.readouterr()
+    assert force_code == 0
+    assert load_app_profile(out_path).group is ExecutionGroup.KVM_WINAPPS

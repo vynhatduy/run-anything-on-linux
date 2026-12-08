@@ -7,6 +7,11 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 ## [Unreleased]
 
 ### Added
+- **Milestone 6 — Environment Doctor & Profile Scaffolder**:
+  - `src/raol/core/doctor.py` & `src/raol/core/__init__.py`: `CheckStatus`, `DoctorCheck`, `DoctorReport` (`ok` property), `EnvironmentProbeProtocol`, `SystemEnvironmentProbe`, `run_doctor`, `format_doctor_report`, and `doctor_report_to_dict` checking `cryptsetup`, `mount`, `umount`, `nft`, `euid` privileges, and group tools (`kvm_winapps`: `virsh` + `/dev/kvm` R/W; `wine_bottles`: `wine` or `bottles-cli`; `proton_lutris`: `lutris`).
+  - `src/raol/core/scaffold.py` & `src/raol/core/__init__.py`: `build_default_profile` and `render_profile_toml` (with safe TOML string escaping, 100% round-trip compatibility with `load_app_profile`).
+  - `src/raol/cli.py`: Added `raol doctor [--group ...] [--json]` (with injectable `probe`) and `raol init <name> --group ... [--output ...] [--image-path ...] [--mount-point ...] [--executable ...] [--force]` (exits with code `2` when `--output` exists without `--force`).
+  - `tests/unit/test_doctor.py`, `test_scaffold.py`, `test_cli_commands.py`: TDD unit tests for doctor, scaffolder, and new CLI subcommands.
 - **Milestone 5 — System Adapters, TOML Loader, `.desktop` Generator & CLI**:
   - `src/raol/core/config.py` & `src/raol/core/__init__.py`: `load_app_profile(path: Path) -> AppProfile` using `tomllib` with strict type validation (rejecting `bool` for `int` fields, parsing `ip_address`/`ip_network`, `ExecutionGroup`, `Path`) and wrapping file/TOML/schema errors into `DomainValidationError`.
   - `src/raol/adapters/` (`mount.py`, `firewall.py`, `hypervisor.py`, `runtime.py`, `__init__.py`): `LinuxMountAdapter`, `NftablesFirewallAdapter` (`nft -f -`), `LibvirtHypervisorAdapter` (`virsh`), and `SubprocessRuntimeAdapter` (`subprocess.Popen(..., shell=False)` with injectable `popen_factory`).
@@ -40,6 +45,7 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 - `CHANGELOG.md` and `CHANGELOG.en.md` to record all project changes.
 
 ### Changed
+- Synchronized `README.md`, `README.en.md`, `docs/vi/architecture.md`, `docs/en/architecture.md`, `docs/vi/development-guide.md`, and `docs/en/development-guide.md` with Milestone 6 (`raol doctor`, `raol init`).
 - Synchronized `README.md`, `README.en.md`, `docs/vi/architecture.md`, `docs/en/architecture.md`, `docs/vi/development-guide.md`, and `docs/en/development-guide.md` with Milestone 5 details, sample `profile.toml`, and `raol` CLI usage.
 - Synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` with `SecureLifecycleManager` and Milestone 4 error types.
 - Updated `src/raol/core/protocols.py` (`LuksAdapterProtocol.open_volume`/`close_volume` and `CleanupAdapterProtocol.zeroize_buffer`/`drop_page_caches`) and synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` for Milestone 3.

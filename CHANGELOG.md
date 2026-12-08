@@ -7,6 +7,11 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 ## [Unreleased]
 
 ### Added
+- **Milestone 6 — Environment Doctor & Profile Scaffolder**:
+  - `src/raol/core/doctor.py` & `src/raol/core/__init__.py`: `CheckStatus`, `DoctorCheck`, `DoctorReport` (property `ok`), `EnvironmentProbeProtocol`, `SystemEnvironmentProbe`, `run_doctor`, `format_doctor_report`, và `doctor_report_to_dict` kiểm tra `cryptsetup`, `mount`, `umount`, `nft`, quyền `euid`, và công cụ theo nhóm (`kvm_winapps`: `virsh` + `/dev/kvm` R/W; `wine_bottles`: `wine` hoặc `bottles-cli`; `proton_lutris`: `lutris`).
+  - `src/raol/core/scaffold.py` & `src/raol/core/__init__.py`: `build_default_profile` và `render_profile_toml` (escape chuỗi TOML an toàn, nạp lại khớp 100% qua `load_app_profile`).
+  - `src/raol/cli.py`: Bổ sung `raol doctor [--group ...] [--json]` (hỗ trợ tiêm `probe`) và `raol init <name> --group ... [--output ...] [--image-path ...] [--mount-point ...] [--executable ...] [--force]` (trả về exit code `2` nếu file tồn tại mà thiếu `--force`).
+  - `tests/unit/test_doctor.py`, `test_scaffold.py`, `test_cli_commands.py`: Bộ unit test TDD cho doctor, scaffolder và các subcommand CLI mới.
 - **Milestone 5 — System Adapters, TOML Loader, `.desktop` Generator & CLI**:
   - `src/raol/core/config.py` & `src/raol/core/__init__.py`: `load_app_profile(path: Path) -> AppProfile` dùng `tomllib`, kiểm tra chặt kiểu dữ liệu (chặn `bool` cho các trường `int`, parse `ip_address`/`ip_network`, `ExecutionGroup`, `Path`) và bọc lỗi thành `DomainValidationError`.
   - `src/raol/adapters/` (`mount.py`, `firewall.py`, `hypervisor.py`, `runtime.py`, `__init__.py`): `LinuxMountAdapter`, `NftablesFirewallAdapter` (`nft -f -`), `LibvirtHypervisorAdapter` (`virsh`), và `SubprocessRuntimeAdapter` (`subprocess.Popen(..., shell=False)` hỗ trợ tiêm `popen_factory`).
@@ -40,6 +45,7 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 - File `CHANGELOG.md` và `CHANGELOG.en.md` để lưu vết toàn bộ thay đổi.
 
 ### Changed
+- Cập nhật đồng bộ `README.md`, `README.en.md`, `docs/vi/architecture.md`, `docs/en/architecture.md`, `docs/vi/development-guide.md`, `docs/en/development-guide.md` bổ sung chi tiết Milestone 6 (`raol doctor`, `raol init`).
 - Cập nhật đồng bộ `README.md`, `README.en.md`, `docs/vi/architecture.md`, `docs/en/architecture.md`, `docs/vi/development-guide.md`, `docs/en/development-guide.md` bổ sung chi tiết Milestone 5, file `profile.toml` mẫu và hướng dẫn chạy các lệnh CLI `raol`.
 - Cập nhật đồng bộ `docs/vi/architecture.md` và `docs/en/architecture.md` bổ sung chi tiết `SecureLifecycleManager` và error types của Milestone 4.
 - Cập nhật `src/raol/core/protocols.py` (`LuksAdapterProtocol.open_volume`/`close_volume` và `CleanupAdapterProtocol.zeroize_buffer`/`drop_page_caches`) cùng `docs/vi/architecture.md` và `docs/en/architecture.md` cho Milestone 3.
