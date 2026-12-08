@@ -7,6 +7,10 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 ## [Unreleased]
 
 ### Added
+- **Milestone 7 — Opt-in Loopback Staging Test**:
+  - `pyproject.toml`: Khai báo marker `integration` trong `[tool.pytest.ini_options]`.
+  - `tests/integration/test_loopback_staging.py`: Bổ sung fixture `luks_staging_env` (ảnh LUKS2 loopback 64 MiB, `ext4`, `staging_marker.txt`, dọn dẹp best-effort trong `finally`) và 2 test end-to-end opt-in (`RAOL_RUN_STAGING=1` + `euid == 0` + `cryptsetup`/`mkfs.ext4`/`mount`/`umount`/`nft`) kiểm chứng happy path và app failure vẫn đảm bảo zero-residue.
+  - `scripts/run_loopback_staging.sh`: Script bash chạy `.venv/bin/raol doctor` và bài test staging loopback với quyền root (`sudo ./scripts/run_loopback_staging.sh`).
 - **Milestone 6 — Environment Doctor & Profile Scaffolder**:
   - `src/raol/core/doctor.py` & `src/raol/core/__init__.py`: `CheckStatus`, `DoctorCheck`, `DoctorReport` (property `ok`), `EnvironmentProbeProtocol`, `SystemEnvironmentProbe`, `run_doctor`, `format_doctor_report`, và `doctor_report_to_dict` kiểm tra `cryptsetup`, `mount`, `umount`, `nft`, quyền `euid`, và công cụ theo nhóm (`kvm_winapps`: `virsh` + `/dev/kvm` R/W; `wine_bottles`: `wine` hoặc `bottles-cli`; `proton_lutris`: `lutris`).
   - `src/raol/core/scaffold.py` & `src/raol/core/__init__.py`: `build_default_profile` và `render_profile_toml` (escape chuỗi TOML an toàn, nạp lại khớp 100% qua `load_app_profile`).

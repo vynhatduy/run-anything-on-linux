@@ -7,6 +7,10 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 ## [Unreleased]
 
 ### Added
+- **Milestone 7 — Opt-in Loopback Staging Test**:
+  - `pyproject.toml`: Registered the `integration` marker under `[tool.pytest.ini_options]`.
+  - `tests/integration/test_loopback_staging.py`: Added `luks_staging_env` fixture (64 MiB LUKS2 loopback image, `ext4`, `staging_marker.txt`, best-effort cleanup in `finally`) and 2 opt-in end-to-end tests (`RAOL_RUN_STAGING=1` + `euid == 0` + `cryptsetup`/`mkfs.ext4`/`mount`/`umount`/`nft`) verifying happy path and app-failure zero-residue teardown.
+  - `scripts/run_loopback_staging.sh`: Bash runner executing `.venv/bin/raol doctor` and the loopback staging suite as root (`sudo ./scripts/run_loopback_staging.sh`).
 - **Milestone 6 — Environment Doctor & Profile Scaffolder**:
   - `src/raol/core/doctor.py` & `src/raol/core/__init__.py`: `CheckStatus`, `DoctorCheck`, `DoctorReport` (`ok` property), `EnvironmentProbeProtocol`, `SystemEnvironmentProbe`, `run_doctor`, `format_doctor_report`, and `doctor_report_to_dict` checking `cryptsetup`, `mount`, `umount`, `nft`, `euid` privileges, and group tools (`kvm_winapps`: `virsh` + `/dev/kvm` R/W; `wine_bottles`: `wine` or `bottles-cli`; `proton_lutris`: `lutris`).
   - `src/raol/core/scaffold.py` & `src/raol/core/__init__.py`: `build_default_profile` and `render_profile_toml` (with safe TOML string escaping, 100% round-trip compatibility with `load_app_profile`).
