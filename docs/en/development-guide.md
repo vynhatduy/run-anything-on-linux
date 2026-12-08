@@ -63,6 +63,8 @@ mount_point = "/mnt/raol/notepad"
 ```
 
 `raol` CLI commands:
+- `.venv/bin/raol doctor [--group {wine_bottles,proton_lutris,kvm_winapps}] [--json]`: Check mandatory host tools, `euid` privileges, and execution-group prerequisites.
+- `.venv/bin/raol init <name> --group {wine_bottles,proton_lutris,kvm_winapps} [--output <path>] [--image-path <path>] [--mount-point <path>] [--executable <cmd>] [--force]`: Generate a default `profile.toml` (prints to `stdout` by default; exits with code `2` if `--output` already exists without `--force`).
 - `.venv/bin/raol validate profile.toml`: Validate `profile.toml` schema and security boundaries.
 - `.venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop`: Generate an XDG `.desktop` entry (prints to `stdout` when `--output` is omitted).
 - `.venv/bin/raol launch profile.toml [--disk-source <path>] [--passphrase-stdin]`: Launch the application inside the sandbox; passphrase is read via `getpass.getpass` or `stdin` into `SecureKeyBuffer` (no `--passphrase` CLI flag is exposed).
