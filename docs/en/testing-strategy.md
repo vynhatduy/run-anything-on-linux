@@ -11,7 +11,7 @@ Every feature containing testable logic must follow all 3 steps:
 ## 2. Test Levels
 
 - **Unit Tests (`tests/unit/`)**: Test pure logic in `domain/`, `core/`, and `cli.py` using mocks/fakes for system Adapters/Protocols (`cryptsetup`, `virsh`, `nft`, `mount`), running completely without root privileges.
-- **Integration Tests (`tests/integration/`, upcoming milestones)**: Test real interactions between adapters and Linux system tools in appropriately privileged environments.
+- **Integration Tests (`tests/integration/`)**: Verify end-to-end interactions between `raol init`, `raol launch`, and real Linux tools (`cryptsetup`, `mkfs.ext4`, `mount`, `umount`, `nft`) on a temporary 64 MiB LUKS2 loopback image. Marked with `@pytest.mark.integration` and **skipped** by default unless `RAOL_RUN_STAGING=1`, root privileges (`euid == 0`), and required system binaries are present.
 - **Smoke / CLI Contract Tests**: Verify `raol` entrypoint behavior (e.g., `raol --version`, non-zero exit codes on invalid arguments).
 
 ## 3. Test Quality Rules
@@ -31,4 +31,10 @@ The project uses `pytest`, `ruff`, and `mypy` (configured in `pyproject.toml`):
 .venv/bin/ruff check src tests
 .venv/bin/ruff format --check src tests
 .venv/bin/mypy src tests
+```
+
+To run the opt-in loopback staging test on a Linux host with root privileges:
+
+```bash
+sudo ./scripts/run_loopback_staging.sh
 ```

@@ -28,6 +28,9 @@ where = ["src"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-q"
+markers = [
+  "integration: opt-in loopback staging tests requiring root and Linux storage/firewall tools",
+]
 
 [tool.ruff]
 target-version = "py312"

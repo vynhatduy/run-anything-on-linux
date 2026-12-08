@@ -68,3 +68,13 @@ mount_point = "/mnt/raol/notepad"
 - `.venv/bin/raol validate profile.toml`: Validate `profile.toml` schema and security boundaries.
 - `.venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop`: Generate an XDG `.desktop` entry (prints to `stdout` when `--output` is omitted).
 - `.venv/bin/raol launch profile.toml [--disk-source <path>] [--passphrase-stdin]`: Launch the application inside the sandbox; passphrase is read via `getpass.getpass` or `stdin` into `SecureKeyBuffer` (no `--passphrase` CLI flag is exposed).
+
+## 6. Opt-in Loopback Staging Test
+
+To verify the real LUKS2, `mount`/`umount`, `nftables`, and zero-residue teardown lifecycle on a Linux host (skipped by default in unprivileged runs), run:
+
+```bash
+sudo ./scripts/run_loopback_staging.sh
+```
+
+The script verifies `root` privileges, runs `.venv/bin/raol doctor`, and executes `RAOL_RUN_STAGING=1 .venv/bin/pytest -v -s tests/integration/test_loopback_staging.py`.

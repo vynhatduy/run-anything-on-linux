@@ -68,3 +68,13 @@ Các lệnh CLI `raol`:
 - `.venv/bin/raol validate profile.toml`: Kiểm tra schema và biên bảo mật của `profile.toml`.
 - `.venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop`: Xuất file XDG `.desktop` (mặc định in ra `stdout` nếu bỏ qua `--output`).
 - `.venv/bin/raol launch profile.toml [--disk-source <path>] [--passphrase-stdin]`: Khởi chạy ứng dụng trong sandbox; passphrase được đọc qua `getpass.getpass` hoặc `stdin` vào `SecureKeyBuffer` (không hỗ trợ flag `--passphrase`).
+
+## 6. Kiểm thử Staging Loopback (Opt-in)
+
+Để xác minh chu trình LUKS2, `mount`/`umount`, `nftables` và hậu điều kiện zero-residue trên host Linux thật (không chạy trong CI không có quyền root), sử dụng script:
+
+```bash
+sudo ./scripts/run_loopback_staging.sh
+```
+
+Script kiểm tra quyền `root`, chạy `.venv/bin/raol doctor`, sau đó kích hoạt `RAOL_RUN_STAGING=1 .venv/bin/pytest -v -s tests/integration/test_loopback_staging.py`.

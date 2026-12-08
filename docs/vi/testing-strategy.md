@@ -11,7 +11,7 @@ Mọi tính năng có logic kiểm thử được đều phải tuân thủ đ�
 ## 2. Các cấp độ kiểm thử
 
 - **Unit Tests (`tests/unit/`)**: Kiểm tra logic thuần trong `domain/`, `core/` và `cli.py` bằng mock/fake cho các Adapter/Protocol hệ thống (`cryptsetup`, `virsh`, `nft`, `mount`), chạy hoàn toàn không cần quyền root.
-- **Integration Tests (`tests/integration/`, milestone sau)**: Kiểm tra tương tác thực tế giữa các adapter và công cụ Linux trong môi trường được cấp quyền phù hợp.
+- **Integration Tests (`tests/integration/`)**: Kiểm tra end-to-end tương tác thực tế giữa `raol init`, `raol launch` và các công cụ Linux (`cryptsetup`, `mkfs.ext4`, `mount`, `umount`, `nft`) trên ảnh LUKS2 loopback 64 MiB. Bài test được đánh dấu `@pytest.mark.integration` và mặc định **skip** nếu thiếu `RAOL_RUN_STAGING=1`, thiếu quyền root (`euid == 0`) hoặc thiếu công cụ hệ thống.
 - **Smoke / CLI Contract Tests**: Kiểm tra hành vi entrypoint `raol` (ví dụ `raol --version`, exit code với tham số không hợp lệ).
 
 ## 3. Quy tắc chất lượng test
@@ -31,4 +31,10 @@ Dự án sử dụng `pytest`, `ruff` và `mypy` (cấu hình trong `pyproject.t
 .venv/bin/ruff check src tests
 .venv/bin/ruff format --check src tests
 .venv/bin/mypy src tests
+```
+
+Để chạy bài test staging loopback trên host Linux có quyền root:
+
+```bash
+sudo ./scripts/run_loopback_staging.sh
 ```
