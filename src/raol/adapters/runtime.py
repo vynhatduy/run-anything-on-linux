@@ -24,6 +24,7 @@ class SubprocessRuntimeAdapter:
         self._popen_factory = popen_factory
         self._terminate_timeout_seconds = terminate_timeout_seconds
         self._processes: dict[int, Any] = {}
+        self._exit_codes: dict[int, int] = {}
 
     def launch(self, profile: AppProfile) -> int:
         try:
@@ -33,6 +34,7 @@ class SubprocessRuntimeAdapter:
         pid = getattr(proc, "pid", None)
         if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
             raise AdapterExecutionError("Spawned process did not provide a valid positive PID")
+        self._exit_codes.pop(pid, None)
         self._processes[pid] = proc
         return pid
 
@@ -43,6 +45,7 @@ class SubprocessRuntimeAdapter:
             status = proc.poll()
             if status is None:
                 return True
+            self._exit_codes[pid] = int(status)
             self._processes.pop(pid, None)
             return False
         try:
@@ -59,10 +62,11 @@ class SubprocessRuntimeAdapter:
         if proc is not None:
             proc.terminate()
             try:
-                proc.wait(timeout=self._terminate_timeout_seconds)
+                returncode = proc.wait(timeout=self._terminate_timeout_seconds)
             except subprocess.TimeoutExpired:
                 proc.kill()
-                proc.wait()
+                returncode = proc.wait()
+            self._exit_codes[pid] = int(returncode)
             return
         try:
             os.kill(pid, signal.SIGTERM)
@@ -70,3 +74,18 @@ class SubprocessRuntimeAdapter:
             return
         except OSError as exc:
             raise AdapterExecutionError(f"Failed to terminate process {pid}") from exc
+
+    def get_exit_code(self, pid: int) -> int | None:
+        _validate_pid(pid)
+        if pid in self._exit_codes:
+            return self._exit_codes[pid]
+        proc = self._processes.get(pid)
+        if proc is not None:
+            status = proc.poll()
+            if status is None:
+                return None
+            exit_code = int(status)
+            self._exit_codes[pid] = exit_code
+            self._processes.pop(pid, None)
+            return exit_code
+        return None

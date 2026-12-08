@@ -87,6 +87,7 @@ class SecureLifecycleManager:
         firewall_applied = False
         vm_started = False
         pid: int | None = None
+        exit_code = 0
 
         previous_handlers = self._install_signal_handlers()
 
@@ -118,6 +119,8 @@ class SecureLifecycleManager:
             completed_steps.append("runtime_launch")
             self._monitor_runtime(pid)
             completed_steps.append("runtime_wait")
+            child_exit_code = self._runtime.get_exit_code(pid)
+            exit_code = child_exit_code if child_exit_code is not None else 0
         finally:
             self._execute_teardown(
                 profile=profile,
@@ -137,7 +140,7 @@ class SecureLifecycleManager:
 
         return LifecycleResult(
             profile_name=profile.name,
-            exit_code=0,
+            exit_code=exit_code,
             pid=pid,
             completed_steps=tuple(completed_steps),
             teardown_steps=tuple(teardown_steps),

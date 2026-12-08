@@ -211,7 +211,7 @@ def test_loopback_staging_app_failure_still_cleans_up(luks_staging_env: StagingE
     )
     assert init_rc == 0
 
-    main(
+    launch_rc = main(
         [
             "launch",
             str(luks_staging_env.profile_path),
@@ -219,4 +219,6 @@ def test_loopback_staging_app_failure_still_cleans_up(luks_staging_env: StagingE
         ],
         stdin=io.StringIO(f"{luks_staging_env.passphrase}\n"),
     )
+    assert launch_rc != 0
+    assert launch_rc == 1
     _assert_zero_residue(luks_staging_env)

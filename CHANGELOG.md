@@ -48,6 +48,12 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 - Smoke test TDD cho `raol --version` tại `tests/unit/test_cli_smoke.py`.
 - File `CHANGELOG.md` và `CHANGELOG.en.md` để lưu vết toàn bộ thay đổi.
 
+### Fixed
+- **Truyền mã thoát thực tế của tiến trình con (`fix/propagate-child-exit-code`)**:
+  - `src/raol/core/protocols.py` & `src/raol/adapters/runtime.py`: Bổ sung `RuntimeAdapterProtocol.get_exit_code(pid) -> int | None`; `SubprocessRuntimeAdapter` lưu `returncode` khi `is_running(pid)` phát hiện `poll() is not None` hoặc sau `terminate(pid)` và trả về qua `get_exit_code(pid)` (`None` nếu tiến trình còn chạy hoặc `pid` không tồn tại).
+  - `src/raol/core/lifecycle.py` & `src/raol/cli.py`: `SecureLifecycleManager.run()` lấy mã thoát từ `runtime.get_exit_code(pid)` (fallback `0` nếu `None`) trả về trong `LifecycleResult.exit_code`, giúp `raol launch` in và trả về đúng mã thoát thực tế của ứng dụng con.
+  - `tests/unit/` & `tests/integration/test_loopback_staging.py`: Cập nhật Fake/Spy và unit test cho `RuntimeAdapterProtocol`, `SubprocessRuntimeAdapter`, `SecureLifecycleManager`, `raol launch`, và `test_loopback_staging_app_failure_still_cleans_up` (khẳng định `/bin/false` trả về `exit_code == 1` kèm zero-residue).
+
 ### Changed
 - Cập nhật đồng bộ `README.md`, `README.en.md`, `docs/vi/architecture.md`, `docs/en/architecture.md`, `docs/vi/development-guide.md`, `docs/en/development-guide.md` bổ sung chi tiết Milestone 6 (`raol doctor`, `raol init`).
 - Cập nhật đồng bộ `README.md`, `README.en.md`, `docs/vi/architecture.md`, `docs/en/architecture.md`, `docs/vi/development-guide.md`, `docs/en/development-guide.md` bổ sung chi tiết Milestone 5, file `profile.toml` mẫu và hướng dẫn chạy các lệnh CLI `raol`.

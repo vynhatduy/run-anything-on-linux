@@ -127,11 +127,13 @@ class SpyRuntimeAdapter:
         call_log: list[str],
         *,
         running_states: list[bool] | None = None,
+        exit_code: int | None = 0,
         fail_launch: bool = False,
         interrupt_on_poll: bool = False,
     ) -> None:
         self._call_log = call_log
         self._running_states = list(running_states) if running_states is not None else [False]
+        self._exit_code = exit_code
         self._fail_launch = fail_launch
         self._interrupt_on_poll = interrupt_on_poll
         self._still_alive = False
@@ -157,6 +159,10 @@ class SpyRuntimeAdapter:
     def terminate(self, pid: int) -> None:
         self._call_log.append("runtime.terminate")
         self._still_alive = False
+
+    def get_exit_code(self, pid: int) -> int | None:
+        self._call_log.append("runtime.get_exit_code")
+        return self._exit_code
 
 
 class SpyCleanupAdapter:
@@ -226,6 +232,7 @@ def test_kvm_winapps_happy_path_and_immediate_zeroization() -> None:
         "runtime.launch",
         "runtime.is_running",
         "runtime.is_running",
+        "runtime.get_exit_code",
         "runtime.is_running",
         "hypervisor.stop",
         "firewall.remove",
@@ -261,6 +268,7 @@ def test_non_kvm_groups_skip_hypervisor(group: ExecutionGroup) -> None:
         "firewall.apply",
         "runtime.launch",
         "runtime.is_running",
+        "runtime.get_exit_code",
         "runtime.is_running",
         "firewall.remove",
         "cleanup.drop_page_caches",
@@ -430,3 +438,46 @@ def test_keyboard_interrupt_terminates_app_and_restores_signal_handlers() -> Non
     finally:
         signal.signal(signal.SIGINT, previous_int)
         signal.signal(signal.SIGTERM, previous_term)
+
+
+def test_nonzero_child_exit_code_propagates_with_full_teardown() -> None:
+    call_log: list[str] = []
+    manager = _build_manager(
+        call_log,
+        runtime=SpyRuntimeAdapter(call_log, running_states=[True, False], exit_code=42),
+    )
+    profile = _make_profile(ExecutionGroup.KVM_WINAPPS)
+
+    result = manager.run(profile, bytearray(b"secret"))
+
+    assert result.exit_code == 42
+    assert call_log == [
+        "luks.open_volume",
+        "cleanup.zeroize_buffer",
+        "mount.mount",
+        "firewall.apply",
+        "hypervisor.start",
+        "runtime.launch",
+        "runtime.is_running",
+        "runtime.is_running",
+        "runtime.get_exit_code",
+        "runtime.is_running",
+        "hypervisor.stop",
+        "firewall.remove",
+        "cleanup.drop_page_caches",
+        "mount.unmount",
+        "luks.close_volume",
+        "cleanup.zeroize_buffer",
+    ]
+
+
+def test_none_child_exit_code_falls_back_to_zero() -> None:
+    call_log: list[str] = []
+    manager = _build_manager(
+        call_log,
+        runtime=SpyRuntimeAdapter(call_log, running_states=[False], exit_code=None),
+    )
+
+    result = manager.run(_make_profile(ExecutionGroup.WINE_BOTTLES), bytearray(b"secret"))
+
+    assert result.exit_code == 0
