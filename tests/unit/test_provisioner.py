@@ -1,5 +1,6 @@
 import hashlib
 import io
+import os
 import subprocess
 import zipfile
 from collections.abc import Sequence
@@ -186,7 +187,10 @@ def test_provisioner_first_run_creates_image_downloads_installs_and_closes_clean
     run_script = workspace / "mnt" / "run.sh"
     assert run_script.exists()
     assert run_script.stat().st_mode & 0o111 != 0
-    assert "WINEPREFIX" in run_script.read_text(encoding="utf-8")
+    run_script_content = run_script.read_text(encoding="utf-8")
+    assert "WINEPREFIX" in run_script_content
+    assert "exec wine" not in run_script_content
+    assert "trap 'wineserver -k >/dev/null 2>&1 || true' EXIT" in run_script_content
     assert (workspace / "mnt" / "wineprefix").is_dir()
 
     assert len(luks.opened) == 1
@@ -479,3 +483,57 @@ def test_raol_app_wrapper_dry_run_succeeds_without_sudo() -> None:
     assert "raol" in proc.stdout
     assert "run" in proc.stdout
     assert "notepad" in proc.stdout
+
+
+def test_provisioner_run_script_cleans_up_wineserver_and_preserves_exit_code(
+    tmp_path: Path,
+) -> None:
+    workspace = tmp_path / "myapp"
+    provisioner = AppProvisioner(
+        runner=_RecordingCommandRunner(),
+        luks=_FakeLuksAdapter(),
+        mount=_FakeMountAdapter(),
+        downloader=_FakeDownloader(),
+        probe=_FakeProbe(),
+    )
+    config = ProvisionConfig(
+        name="myapp",
+        workspace_dir=workspace,
+        group=ExecutionGroup.WINE_BOTTLES,
+        size_gib=1,
+        app_executable="notepad.exe",
+    )
+    provisioner.ensure_ready(config, bytearray(b"pw1"))
+
+    run_script = workspace / "mnt" / "run.sh"
+    content = run_script.read_text(encoding="utf-8")
+    assert "exec wine" not in content
+    assert "wineserver -k" in content
+    assert "EXIT" in content
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    marker = tmp_path / "wineserver_calls.txt"
+
+    fake_wine = fake_bin / "wine"
+    fake_wine.write_text("#!/usr/bin/env bash\nexit 42\n", encoding="utf-8")
+    fake_wine.chmod(0o755)
+
+    fake_wineserver = fake_bin / "wineserver"
+    fake_wineserver.write_text(
+        f'#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "{marker}"\n',
+        encoding="utf-8",
+    )
+    fake_wineserver.chmod(0o755)
+
+    env = os.environ.copy()
+    env["PATH"] = f"{fake_bin}:{env.get('PATH', '')}"
+    proc = subprocess.run(
+        [str(run_script)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 42
+    assert marker.read_text(encoding="utf-8").strip() == "-k"

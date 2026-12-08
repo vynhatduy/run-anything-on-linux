@@ -215,7 +215,8 @@ def _render_run_script(app_executable: str | None) -> str:
             "#!/usr/bin/env bash",
             "set -euo pipefail",
             'export WINEPREFIX="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/wineprefix"',
-            f'exec wine {quoted_target} "$@"',
+            "trap 'wineserver -k >/dev/null 2>&1 || true' EXIT",
+            f'wine {quoted_target} "$@"',
             "",
         ]
     )
