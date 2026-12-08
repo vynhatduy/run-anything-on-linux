@@ -7,6 +7,11 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 ## [Unreleased]
 
 ### Added
+- **Milestone 2 — Isolation Generators (`nftables` & `libvirt` XML)**:
+  - `src/raol/core/generators/nftables.py`: `generate_nftables_ruleset` (dedicated `table inet raol_<network>`, 2-port IN/OUT isolation, IPv4/IPv6 Address/Network/None support, interface-scoped `drop`) and `generate_nftables_teardown`.
+  - `src/raol/core/generators/libvirt_xml.py`: `generate_isolated_network_xml` (without `<forward>`) and `generate_domain_xml` (KVM/WinApps with `vcpu`, `cputune`, `memtune`, VirtIO `disk` + `iotune`, and VirtIO `interface`) built with `xml.etree.ElementTree`.
+  - `src/raol/core/generators/__init__.py`: Export generator functions.
+  - `tests/unit/test_nftables_generator.py` & `tests/unit/test_libvirt_xml_generator.py`: TDD unit test suite for rulesets, teardown, XML structure, and security edge cases.
 - **Milestone 1 — Domain Models, Security Validation & System Protocols**:
   - `src/raol/domain/errors.py`: `DomainValidationError(ValueError)` exception.
   - `src/raol/domain/models.py` & `src/raol/domain/__init__.py`: Immutable `@dataclass(frozen=True, slots=True)` models (`ExecutionGroup`, `FirewallPolicy`, `ResourceLimits`, `LuksVolumeConfig`, `AppProfile`) with security boundary validation in `__post_init__`.
@@ -19,6 +24,7 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 - `CHANGELOG.md` and `CHANGELOG.en.md` to record all project changes.
 
 ### Changed
+- Synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` with Milestone 2 isolation generators.
 - Synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` with Milestone 1 domain models and system protocols.
 - Updated `.gitignore` with Python environment and tool cache exclusions (`.venv/`, `__pycache__/`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `build/`, `dist/`).
 - Synchronized `README.md`, `README.en.md`, and `docs/vi/`, `docs/en/` with ADR 0002 and Milestone 0 status.

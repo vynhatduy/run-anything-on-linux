@@ -7,6 +7,11 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 ## [Unreleased]
 
 ### Added
+- **Milestone 2 — Isolation Generators (`nftables` & `libvirt` XML)**:
+  - `src/raol/core/generators/nftables.py`: `generate_nftables_ruleset` (bảng riêng `table inet raol_<network>`, cô lập 2 cổng IN/OUT, hỗ trợ IPv4/IPv6 Address/Network/None, `drop` tường minh theo interface) và `generate_nftables_teardown`.
+  - `src/raol/core/generators/libvirt_xml.py`: `generate_isolated_network_xml` (không `<forward>`) và `generate_domain_xml` (KVM/WinApps với `vcpu`, `cputune`, `memtune`, `disk` + `iotune`, `interface` VirtIO) bằng `xml.etree.ElementTree`.
+  - `src/raol/core/generators/__init__.py`: Export các hàm generator.
+  - `tests/unit/test_nftables_generator.py` & `tests/unit/test_libvirt_xml_generator.py`: Bộ unit test TDD cho ruleset, teardown, XML structure và security edge cases.
 - **Milestone 1 — Domain Models, Security Validation & System Protocols**:
   - `src/raol/domain/errors.py`: Ngoại lệ `DomainValidationError(ValueError)`.
   - `src/raol/domain/models.py` & `src/raol/domain/__init__.py`: Các model bất biến (`@dataclass(frozen=True, slots=True)`) gồm `ExecutionGroup`, `FirewallPolicy`, `ResourceLimits`, `LuksVolumeConfig`, `AppProfile` với kiểm tra biên bảo mật tại `__post_init__`.
@@ -19,6 +24,7 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 - File `CHANGELOG.md` và `CHANGELOG.en.md` để lưu vết toàn bộ thay đổi.
 
 ### Changed
+- Cập nhật đồng bộ `docs/vi/architecture.md` và `docs/en/architecture.md` bổ sung chi tiết các generator của Milestone 2.
 - Cập nhật đồng bộ `docs/vi/architecture.md` và `docs/en/architecture.md` bổ sung chi tiết domain models và system protocols của Milestone 1.
 - Cập nhật `.gitignore` bổ sung các artifacts của Python (`.venv/`, `__pycache__/`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `build/`, `dist/`).
 - Cập nhật đồng bộ `README.md`, `README.en.md` và các tài liệu trong `docs/vi/`, `docs/en/` theo ADR 0002 và trạng thái Milestone 0.
