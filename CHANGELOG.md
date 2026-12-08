@@ -7,6 +7,12 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 ## [Unreleased]
 
 ### Added
+- **Milestone 3 — LUKS Adapter, Command Runner & RAM Zeroization**:
+  - `src/raol/adapters/errors.py` & `src/raol/adapters/command.py`: `AdapterExecutionError(RuntimeError)`, `CommandResult`, `CommandRunnerProtocol` và `SubprocessCommandRunner` (`shell=False`, `capture_output=True`, `check=False`, không rò rỉ dữ liệu nhạy cảm).
+  - `src/raol/adapters/luks.py`: `CryptsetupLuksAdapter` tuân thủ `LuksAdapterProtocol` (`open_volume`, `close_volume`) truyền khóa `bytearray` qua `stdin` `--key-file=-` và kiểm tra biên `mapper_name`.
+  - `src/raol/adapters/cleanup.py`: `SecureKeyBuffer` (context manager tự động zeroize khi thoát và chặn truy cập sau wipe) và `LinuxCleanupAdapter` tuân thủ `CleanupAdapterProtocol` (`zeroize_buffer`, `drop_page_caches`).
+  - `src/raol/adapters/__init__.py`: Export các adapter, command runner và exception.
+  - `tests/unit/test_command_runner.py`, `tests/unit/test_luks_adapter.py`, `tests/unit/test_cleanup_adapter.py`: Bộ unit test TDD kiểm chứng protocol conformance, không rò rỉ passphrase, zeroize in-place và `drop_page_caches` với `tmp_path`.
 - **Milestone 2 — Isolation Generators (`nftables` & `libvirt` XML)**:
   - `src/raol/core/generators/nftables.py`: `generate_nftables_ruleset` (bảng riêng `table inet raol_<network>`, cô lập 2 cổng IN/OUT, hỗ trợ IPv4/IPv6 Address/Network/None, `drop` tường minh theo interface) và `generate_nftables_teardown`.
   - `src/raol/core/generators/libvirt_xml.py`: `generate_isolated_network_xml` (không `<forward>`) và `generate_domain_xml` (KVM/WinApps với `vcpu`, `cputune`, `memtune`, `disk` + `iotune`, `interface` VirtIO) bằng `xml.etree.ElementTree`.
@@ -24,6 +30,7 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 - File `CHANGELOG.md` và `CHANGELOG.en.md` để lưu vết toàn bộ thay đổi.
 
 ### Changed
+- Cập nhật `src/raol/core/protocols.py` (`LuksAdapterProtocol.open_volume`/`close_volume` và `CleanupAdapterProtocol.zeroize_buffer`/`drop_page_caches`) cùng `docs/vi/architecture.md` và `docs/en/architecture.md` cho Milestone 3.
 - Cập nhật đồng bộ `docs/vi/architecture.md` và `docs/en/architecture.md` bổ sung chi tiết các generator của Milestone 2.
 - Cập nhật đồng bộ `docs/vi/architecture.md` và `docs/en/architecture.md` bổ sung chi tiết domain models và system protocols của Milestone 1.
 - Cập nhật `.gitignore` bổ sung các artifacts của Python (`.venv/`, `__pycache__/`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `build/`, `dist/`).
