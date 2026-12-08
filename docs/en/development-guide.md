@@ -29,3 +29,40 @@ The repository uses Git `2.43.0` with verified `git worktree` support.
 ## 4. Bilingual Documentation
 
 All changes to architecture, workflows, APIs, or configuration must update both `docs/vi/` and `docs/en/` synchronously (along with `README.md` / `README.en.md` when usage instructions are affected).
+
+## 5. TOML Profile Schema & CLI Usage
+
+An application `profile.toml` file defines top-level fields (`name`, `group`, `executable`) and three tables (`[firewall]`, `[resources]`, `[storage]`):
+
+```toml
+name = "notepad-plus"
+group = "wine_bottles"
+executable = "/mnt/raol/notepad/drive_c/Program Files/Notepad++/notepad++.exe"
+
+[firewall]
+isolated_network_name = "raol-net0"
+inbound_port = 8080
+outbound_port = 443
+allowed_outbound_ip = "93.184.216.34"
+protocol = "tcp"
+
+[resources]
+pinned_vcpus = [0, 1]
+cpu_period_us = 100000
+cpu_quota_us = 150000
+ram_hard_limit_mib = 2048
+io_read_bytes_sec = 104857600
+io_write_bytes_sec = 52428800
+io_read_iops_sec = 2000
+io_write_iops_sec = 1000
+
+[storage]
+image_path = "/var/lib/raol/images/notepad.img"
+mapper_name = "raol_notepad"
+mount_point = "/mnt/raol/notepad"
+```
+
+`raol` CLI commands:
+- `.venv/bin/raol validate profile.toml`: Validate `profile.toml` schema and security boundaries.
+- `.venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop`: Generate an XDG `.desktop` entry (prints to `stdout` when `--output` is omitted).
+- `.venv/bin/raol launch profile.toml [--disk-source <path>] [--passphrase-stdin]`: Launch the application inside the sandbox; passphrase is read via `getpass.getpass` or `stdin` into `SecureKeyBuffer` (no `--passphrase` CLI flag is exposed).

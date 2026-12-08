@@ -29,3 +29,40 @@ Repository sử dụng Git `2.43.0` và đã xác nhận hỗ trợ `git worktre
 ## 4. Tài liệu song ngữ
 
 Mọi thay đổi về kiến trúc, quy trình, API hoặc cấu hình đều phải cập nhật đồng bộ cả `docs/vi/` và `docs/en/` (cùng `README.md` / `README.en.md` nếu ảnh hưởng hướng dẫn sử dụng).
+
+## 5. Cấu trúc TOML Profile & Sử dụng CLI
+
+File cấu hình ứng dụng `profile.toml` gồm các trường gốc (`name`, `group`, `executable`) và 3 bảng `[firewall]`, `[resources]`, `[storage]`:
+
+```toml
+name = "notepad-plus"
+group = "wine_bottles"
+executable = "/mnt/raol/notepad/drive_c/Program Files/Notepad++/notepad++.exe"
+
+[firewall]
+isolated_network_name = "raol-net0"
+inbound_port = 8080
+outbound_port = 443
+allowed_outbound_ip = "93.184.216.34"
+protocol = "tcp"
+
+[resources]
+pinned_vcpus = [0, 1]
+cpu_period_us = 100000
+cpu_quota_us = 150000
+ram_hard_limit_mib = 2048
+io_read_bytes_sec = 104857600
+io_write_bytes_sec = 52428800
+io_read_iops_sec = 2000
+io_write_iops_sec = 1000
+
+[storage]
+image_path = "/var/lib/raol/images/notepad.img"
+mapper_name = "raol_notepad"
+mount_point = "/mnt/raol/notepad"
+```
+
+Các lệnh CLI `raol`:
+- `.venv/bin/raol validate profile.toml`: Kiểm tra schema và biên bảo mật của `profile.toml`.
+- `.venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop`: Xuất file XDG `.desktop` (mặc định in ra `stdout` nếu bỏ qua `--output`).
+- `.venv/bin/raol launch profile.toml [--disk-source <path>] [--passphrase-stdin]`: Khởi chạy ứng dụng trong sandbox; passphrase được đọc qua `getpass.getpass` hoặc `stdin` vào `SecureKeyBuffer` (không hỗ trợ flag `--passphrase`).

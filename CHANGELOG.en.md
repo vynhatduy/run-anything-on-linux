@@ -7,6 +7,12 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 ## [Unreleased]
 
 ### Added
+- **Milestone 5 — System Adapters, TOML Loader, `.desktop` Generator & CLI**:
+  - `src/raol/core/config.py` & `src/raol/core/__init__.py`: `load_app_profile(path: Path) -> AppProfile` using `tomllib` with strict type validation (rejecting `bool` for `int` fields, parsing `ip_address`/`ip_network`, `ExecutionGroup`, `Path`) and wrapping file/TOML/schema errors into `DomainValidationError`.
+  - `src/raol/adapters/` (`mount.py`, `firewall.py`, `hypervisor.py`, `runtime.py`, `__init__.py`): `LinuxMountAdapter`, `NftablesFirewallAdapter` (`nft -f -`), `LibvirtHypervisorAdapter` (`virsh`), and `SubprocessRuntimeAdapter` (`subprocess.Popen(..., shell=False)` with injectable `popen_factory`).
+  - `src/raol/core/generators/desktop.py` & `src/raol/core/generators/__init__.py`: `generate_desktop_entry` generating XDG `[Desktop Entry]` files, validating absolute `profile_path` without `..` or control characters, and escaping `Exec=` with `shlex.quote`.
+  - `src/raol/cli.py`: Added `validate`, `export-desktop`, `launch` (no `--passphrase` flag, reading passphrase into `SecureKeyBuffer` from `stdin` or `getpass.getpass`, redacting secrets on `stderr`) and `build_lifecycle_manager()`.
+  - `tests/unit/test_config_loader.py`, `test_system_adapters.py`, `test_desktop_generator.py`, `test_cli_commands.py`: TDD unit tests verifying protocol conformance, happy paths, security edge cases, and non-leakage of passphrases.
 - **Milestone 4 — Ephemeral Secure Lifecycle Orchestrator**:
   - `src/raol/core/errors.py`: `LifecycleExecutionError(RuntimeError)` (never contains passphrase) and `LifecycleTeardownError(RuntimeError)` storing `errors: tuple[tuple[str, Exception], ...]`.
   - `src/raol/core/lifecycle.py` & `src/raol/core/__init__.py`: `LifecycleResult` (`@dataclass(frozen=True, slots=True)`) and `SecureLifecycleManager` orchestrating all 6 Protocols (`luks`, `mount`, `firewall`, `hypervisor`, `runtime`, `cleanup`), zeroizing `passphrase` immediately after `open_volume`, installing temporary `SIGINT`/`SIGTERM` handlers on the main thread and restoring them in `finally`, and executing non-short-circuiting reverse teardown (`runtime.terminate` → `hypervisor.stop` → `firewall.remove` → `drop_page_caches` → `unmount` → `close_volume` → `zeroize_buffer`).
@@ -34,6 +40,7 @@ All notable changes to `run-anything-on-linux` (`raol`) are documented in this f
 - `CHANGELOG.md` and `CHANGELOG.en.md` to record all project changes.
 
 ### Changed
+- Synchronized `README.md`, `README.en.md`, `docs/vi/architecture.md`, `docs/en/architecture.md`, `docs/vi/development-guide.md`, and `docs/en/development-guide.md` with Milestone 5 details, sample `profile.toml`, and `raol` CLI usage.
 - Synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` with `SecureLifecycleManager` and Milestone 4 error types.
 - Updated `src/raol/core/protocols.py` (`LuksAdapterProtocol.open_volume`/`close_volume` and `CleanupAdapterProtocol.zeroize_buffer`/`drop_page_caches`) and synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` for Milestone 3.
 - Synchronized `docs/vi/architecture.md` and `docs/en/architecture.md` with Milestone 2 isolation generators.
