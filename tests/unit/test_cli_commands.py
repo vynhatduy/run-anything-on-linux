@@ -8,7 +8,10 @@ from raol.cli import build_lifecycle_manager, build_parser, main
 from raol.core import (
     LifecycleExecutionError,
     LifecycleResult,
+    ProvisionConfig,
+    ProvisionResult,
     SecureLifecycleManager,
+    build_default_profile,
     load_app_profile,
 )
 from raol.domain import AppProfile, ExecutionGroup
@@ -421,3 +424,127 @@ def test_cli_snapshot_create_list_and_restore(
     )
     capsys.readouterr()
     assert bad_restore == 2
+
+
+class _FakeProvisioner:
+    def __init__(
+        self,
+        *,
+        was_provisioned: bool = True,
+        error_to_raise: Exception | None = None,
+    ) -> None:
+        self.calls: list[tuple[object, bytes]] = []
+        self._was_provisioned = was_provisioned
+        self._error_to_raise = error_to_raise
+
+    def ensure_ready(self, config: ProvisionConfig, passphrase: bytearray) -> ProvisionResult:
+        self.calls.append((config, bytes(passphrase)))
+        if self._error_to_raise is not None:
+            raise self._error_to_raise
+        profile = build_default_profile(
+            config.name,
+            config.group,
+            image_path=config.workspace_dir / "image.luks",
+            mount_point=config.workspace_dir / "mnt",
+            executable=str(config.workspace_dir / "mnt" / "run.sh"),
+        )
+        return ProvisionResult(
+            profile=profile,
+            profile_path=config.workspace_dir / "profile.toml",
+            image_path=config.workspace_dir / "image.luks",
+            was_provisioned=self._was_provisioned,
+            profile_created=self._was_provisioned,
+            reinstalled=config.reinstall,
+        )
+
+
+def test_cli_run_first_and_second_invocation_provisions_then_launches(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    workspace = tmp_path / "myapp"
+    provisioner_first = _FakeProvisioner(was_provisioned=True)
+    manager_first = _FakeLifecycleManager(exit_code=0)
+
+    prompts_first: list[str] = []
+
+    def _prompt_twice(msg: str) -> str:
+        prompts_first.append(msg)
+        return "top-secret-pw"
+
+    code1 = main(
+        [
+            "run",
+            "myapp",
+            "--workspace",
+            str(workspace),
+            "--url",
+            "https://example.com/setup.exe",
+        ],
+        provisioner_factory=lambda: provisioner_first,
+        manager_factory=lambda: manager_first,
+        passphrase_prompt=_prompt_twice,
+    )
+    out1 = capsys.readouterr()
+    assert code1 == 0
+    assert len(prompts_first) == 2
+    assert len(provisioner_first.calls) == 1
+    assert len(manager_first.calls) == 1
+    assert manager_first.calls[0][1] == b"top-secret-pw"
+    assert "myapp" in out1.out
+
+    workspace.mkdir(parents=True, exist_ok=True)
+    (workspace / "image.luks").write_bytes(b"luks-header")
+    provisioner_second = _FakeProvisioner(was_provisioned=False)
+    manager_second = _FakeLifecycleManager(exit_code=7)
+    prompts_second: list[str] = []
+
+    def _prompt_once(msg: str) -> str:
+        prompts_second.append(msg)
+        return "top-secret-pw"
+
+    code2 = main(
+        [
+            "run",
+            "myapp",
+            "--workspace",
+            str(workspace),
+        ],
+        provisioner_factory=lambda: provisioner_second,
+        manager_factory=lambda: manager_second,
+        passphrase_prompt=_prompt_once,
+    )
+    capsys.readouterr()
+    assert code2 == 7
+    assert len(prompts_second) == 1
+    assert len(provisioner_second.calls) == 1
+    assert len(manager_second.calls) == 1
+
+
+def test_cli_run_provisioning_failure_returns_nonzero_and_redacts_passphrase(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from raol.core import ProvisioningError
+
+    secret = "secret-do-not-leak-123"
+    provisioner = _FakeProvisioner(error_to_raise=ProvisioningError(f"doctor failed near {secret}"))
+    manager = _FakeLifecycleManager()
+
+    code = main(
+        [
+            "run",
+            "myapp",
+            "--workspace",
+            str(tmp_path / "myapp"),
+            "--passphrase-stdin",
+        ],
+        provisioner_factory=lambda: provisioner,
+        manager_factory=lambda: manager,
+        stdin=io.StringIO(f"{secret}\n"),
+    )
+    captured = capsys.readouterr()
+    assert code != 0
+    assert secret not in captured.err
+    assert "[REDACTED]" in captured.err
+    assert manager.calls == []

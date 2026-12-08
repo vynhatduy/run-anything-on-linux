@@ -17,12 +17,13 @@
   2. **Giới hạn tài nguyên cứng (`libvirt` + Linux Cgroups)**: Áp dụng `<cputune>` pinning & quota, `<memtune>` `hard_limit`, `<iotune>` read/write/IOPS throttling.
   3. **Mã hóa toàn phần (LUKS)**: Dữ liệu máy ảo/sandbox nằm trên phân vùng LUKS; chỉ Secure Launcher giữ khóa trong RAM và truyền qua `stdin` pipe tới `cryptsetup`, tuyệt đối không ghi khóa xuống ổ cứng.
   4. **Vòng đời tự dọn dẹp (Ephemeral Lifecycle)**: Unlock → Mount → Apply Firewall → Start VM/App → Giám sát PID → Ngay khi tắt/nhận tín hiệu dừng/lỗi, tự động ép tắt tiến trình/VM, xóa cache RAM, unmount, `cryptsetup luksClose` và hủy khóa trong RAM.
-- Phạm vi hiện tại (**Milestone 8 - Host Setup & Encrypted Snapshot Manager**): Hoàn tất nền tảng domain, generator (`nftables`, `libvirt`, `.desktop`), bộ nạp cấu hình TOML (`load_app_profile`), bộ kiểm tra môi trường (`run_doctor`), bộ khởi tạo profile (`build_default_profile`, `render_profile_toml`), quản lý snapshot mã hóa (`create_snapshot`, `list_snapshots`, `restore_snapshot` với xác minh SHA-256 và chống Tar Slip), script cài đặt host (`scripts/setup_host.sh`), đầy đủ 6 system adapter (`cryptsetup`, `mount`, `nft`, `virsh`, `subprocess`, `cleanup`), điều phối vòng đời ephemeral (`SecureLifecycleManager`) và CLI `raol` (`--version`, `doctor`, `init`, `validate`, `export-desktop`, `launch`, `snapshot`).
+- Phạm vi hiện tại (**Milestone 9 - One-Command Run & Idempotent Provisioner**): Hoàn tất nền tảng domain, generator (`nftables`, `libvirt`, `.desktop`), bộ nạp cấu hình TOML (`load_app_profile`), bộ kiểm tra môi trường (`run_doctor`), bộ khởi tạo profile (`build_default_profile`, `render_profile_toml`), quản lý snapshot mã hóa (`create_snapshot`, `list_snapshots`, `restore_snapshot`), bộ cấp phát & cài đặt ứng dụng lũy đẳng (`AppProvisioner`, `UrllibDownloader`, `ProvisionConfig`, `ProvisionResult`), script cài đặt host (`scripts/setup_host.sh`), wrapper một lệnh (`scripts/raol-app`), đầy đủ 6 system adapter, điều phối vòng đời ephemeral (`SecureLifecycleManager`) và CLI `raol` (`--version`, `doctor`, `init`, `validate`, `export-desktop`, `launch`, `run`, `snapshot`).
 
 ## 3. Các chức năng chính
 
-- **Đã triển khai (Milestone 0 – 8)**:
-  - CLI `raol`: `--version`, `doctor [--group {wine_bottles,proton_lutris,kvm_winapps}] [--json]`, `init <name> --group <group> [--output <path>] [--image-path <path>] [--mount-point <path>] [--executable <cmd>] [--force]`, `validate <profile.toml>`, `export-desktop <profile.toml> [--output <path>]`, `launch <profile.toml> [--disk-source <path>] [--passphrase-stdin]`, `snapshot {create,list,restore}`.
+- **Đã triển khai (Milestone 0 – 9)**:
+  - CLI `raol`: `--version`, `doctor [--group {wine_bottles,proton_lutris,kvm_winapps}] [--json]`, `init <name> --group <group> [--output <path>] [--image-path <path>] [--mount-point <path>] [--executable <cmd>] [--force]`, `validate <profile.toml>`, `export-desktop <profile.toml> [--output <path>]`, `launch <profile.toml> [--disk-source <path>] [--passphrase-stdin]`, `run <name> [--group ...] [--url ...] [--app-exe ...] [--workspace ...] [--size-gib ...] [--sha256 ...] [--allow-insecure-http] [--auto-setup] [--reinstall] [--passphrase-stdin]`, `snapshot {create,list,restore}`.
+  - One-Command Provisioner (`src/raol/core/provisioner.py`) & Wrapper (`scripts/raol-app`): kiểm tra `run_doctor`, tự tạo ảnh LUKS2 + `mkfs.ext4`, tải và cài đặt `.exe`/`.msi`/`.zip` (xác minh SHA-256, chặn `file://`, chống Zip Slip), sinh `run.sh` và `profile.toml` theo cơ chế lũy đẳng, và khởi chạy trực tiếp qua `SecureLifecycleManager`.
   - Snapshot Manager (`src/raol/core/snapshot.py`): đóng gói `profile.toml` + `image.luks` + `manifest.json` thành `.raol-snap.tar.gz`, liệt kê theo thời gian mới nhất, xác minh SHA-256 và kiểm tra TarInfo chống Tar Slip trước khi khôi phục.
   - Host Setup (`scripts/setup_host.sh`): hỗ trợ `--group <core|wine_bottles|proton_lutris|kvm_winapps|all>` và `--dry-run`, cài gói qua `apt-get` và chạy `.venv/bin/raol doctor`.
   - Environment Doctor (`src/raol/core/doctor.py`) kiểm tra các công cụ hệ thống (`cryptsetup`, `mount`, `umount`, `nft`, `virsh`, `/dev/kvm`, `wine`/`bottles-cli`, `lutris`) và quyền `euid`.
@@ -106,6 +107,7 @@ Các lệnh CLI chính:
 .venv/bin/raol validate profile.toml
 .venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop
 .venv/bin/raol launch profile.toml
+./scripts/raol-app notepad --url https://example.com/notepad-installer.exe
 .venv/bin/raol snapshot create profile.toml --output-dir ./snapshots
 .venv/bin/raol snapshot list ./snapshots --json
 .venv/bin/raol snapshot restore ./snapshots/notepad-plus-20261208T000000Z.raol-snap.tar.gz --target-dir ./restored

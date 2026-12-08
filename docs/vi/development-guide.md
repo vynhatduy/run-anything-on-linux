@@ -71,6 +71,8 @@ Các lệnh CLI `raol`:
 - `.venv/bin/raol snapshot create <profile.toml> --output-dir <dir> [--force]`: Đóng gói `profile.toml`, `image.luks` và `manifest.json` (kèm SHA-256) thành `.raol-snap.tar.gz`.
 - `.venv/bin/raol snapshot list <snapshot_dir> [--json]`: Liệt kê các snapshot trong thư mục theo thứ tự mới nhất trước.
 - `.venv/bin/raol snapshot restore <archive.tar.gz> --target-dir <dir> [--force]`: Xác minh `TarInfo` và SHA-256 trước khi giải nén `profile.toml` và `image.luks` vào thư mục đích (trả về exit code `2` nếu lỗi validate, tồn tại file đích mà thiếu `--force`, sai checksum hoặc archive không hợp lệ).
+- `.venv/bin/raol run <name> [--group ...] [--url ...] [--app-exe ...] [--workspace ...] [--size-gib ...] [--sha256 ...] [--allow-insecure-http] [--auto-setup] [--reinstall] [--passphrase-stdin]`: Kiểm tra môi trường, tạo ảnh LUKS2 + tải/cài đặt ứng dụng (nếu chưa có hoặc dùng `--reinstall`), sinh `profile.toml` và khởi chạy qua `SecureLifecycleManager` trong 1 lệnh lũy đẳng.
+- `./scripts/raol-app [--dry-run] <name> [raol run options...]`: Wrapper tự cấp/thu hồi `xhost +SI:localuser:root` và chạy `sudo -E .venv/bin/raol run "$@"`.
 
 ## 6. Cài đặt phụ thuộc Host (Debian/Ubuntu)
 

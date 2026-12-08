@@ -15,3 +15,7 @@ class LifecycleTeardownError(RuntimeError):
 
 class SnapshotError(RuntimeError):
     pass
+
+
+class ProvisioningError(RuntimeError):
+    pass

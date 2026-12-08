@@ -17,12 +17,13 @@
   2. **Hard Resource Limits (`libvirt` + Linux Cgroups)**: Enforce `<cputune>` pinning & quota, `<memtune>` `hard_limit`, and `<iotune>` read/write/IOPS throttling.
   3. **Full Encryption (LUKS)**: Store VM/sandbox data inside LUKS volumes; only the Secure Launcher holds the key in RAM and passes it via `stdin` pipe to `cryptsetup`, never writing keys to disk.
   4. **Ephemeral Lifecycle**: Unlock → Mount → Apply Firewall → Start VM/App → Monitor PID → Immediately upon exit, stop signal, or error, force-terminate process/VM, clear RAM cache, unmount, run `cryptsetup luksClose`, and destroy the key in RAM.
-- Current scope (**Milestone 8 - Host Setup & Encrypted Snapshot Manager**): Completed domain models, generators (`nftables`, `libvirt`, `.desktop`), TOML profile loader (`load_app_profile`), environment doctor (`run_doctor`), profile scaffolder (`build_default_profile`, `render_profile_toml`), encrypted snapshot manager (`create_snapshot`, `list_snapshots`, `restore_snapshot` with SHA-256 verification and Tar Slip protection), host setup script (`scripts/setup_host.sh`), all 6 system adapters (`cryptsetup`, `mount`, `nft`, `virsh`, `subprocess`, `cleanup`), ephemeral lifecycle orchestrator (`SecureLifecycleManager`), and `raol` CLI (`--version`, `doctor`, `init`, `validate`, `export-desktop`, `launch`, `snapshot`).
+- Current scope (**Milestone 9 - One-Command Run & Idempotent Provisioner**): Completed domain models, generators (`nftables`, `libvirt`, `.desktop`), TOML profile loader (`load_app_profile`), environment doctor (`run_doctor`), profile scaffolder (`build_default_profile`, `render_profile_toml`), encrypted snapshot manager (`create_snapshot`, `list_snapshots`, `restore_snapshot`), idempotent app provisioner & downloader (`AppProvisioner`, `UrllibDownloader`, `ProvisionConfig`, `ProvisionResult`), host setup script (`scripts/setup_host.sh`), one-command wrapper (`scripts/raol-app`), all 6 system adapters, ephemeral lifecycle orchestrator (`SecureLifecycleManager`), and `raol` CLI (`--version`, `doctor`, `init`, `validate`, `export-desktop`, `launch`, `run`, `snapshot`).
 
 ## 3. Main Features
 
-- **Implemented (Milestones 0 – 8)**:
-  - `raol` CLI: `--version`, `doctor [--group {wine_bottles,proton_lutris,kvm_winapps}] [--json]`, `init <name> --group <group> [--output <path>] [--image-path <path>] [--mount-point <path>] [--executable <cmd>] [--force]`, `validate <profile.toml>`, `export-desktop <profile.toml> [--output <path>]`, `launch <profile.toml> [--disk-source <path>] [--passphrase-stdin]`, `snapshot {create,list,restore}`.
+- **Implemented (Milestones 0 – 9)**:
+  - `raol` CLI: `--version`, `doctor [--group {wine_bottles,proton_lutris,kvm_winapps}] [--json]`, `init <name> --group <group> [--output <path>] [--image-path <path>] [--mount-point <path>] [--executable <cmd>] [--force]`, `validate <profile.toml>`, `export-desktop <profile.toml> [--output <path>]`, `launch <profile.toml> [--disk-source <path>] [--passphrase-stdin]`, `run <name> [--group ...] [--url ...] [--app-exe ...] [--workspace ...] [--size-gib ...] [--sha256 ...] [--allow-insecure-http] [--auto-setup] [--reinstall] [--passphrase-stdin]`, `snapshot {create,list,restore}`.
+  - One-Command Provisioner (`src/raol/core/provisioner.py`) & Wrapper (`scripts/raol-app`): runs `run_doctor`, creates LUKS2 + `ext4` image, downloads and installs `.exe`/`.msi`/`.zip` (SHA-256 verification, `file://` blocked, Zip Slip protection), generates `run.sh` and `profile.toml` idempotently, and launches via `SecureLifecycleManager`.
   - Snapshot Manager (`src/raol/core/snapshot.py`): packages `profile.toml`, `image.luks`, and `manifest.json` into `.raol-snap.tar.gz`, lists snapshots newest-first, verifies SHA-256 checksums, and enforces strict TarInfo Tar Slip checks before restoring.
   - Host Setup (`scripts/setup_host.sh`): supports `--group <core|wine_bottles|proton_lutris|kvm_winapps|all>` and `--dry-run`, installs packages via `apt-get`, and runs `.venv/bin/raol doctor`.
   - Environment Doctor (`src/raol/core/doctor.py`) checking host prerequisites (`cryptsetup`, `mount`, `umount`, `nft`, `virsh`, `/dev/kvm`, `wine`/`bottles-cli`, `lutris`) and `euid` privileges.
@@ -106,6 +107,7 @@ Main CLI commands:
 .venv/bin/raol validate profile.toml
 .venv/bin/raol export-desktop profile.toml --output notepad-plus.desktop
 .venv/bin/raol launch profile.toml
+./scripts/raol-app notepad --url https://example.com/notepad-installer.exe
 .venv/bin/raol snapshot create profile.toml --output-dir ./snapshots
 .venv/bin/raol snapshot list ./snapshots --json
 .venv/bin/raol snapshot restore ./snapshots/notepad-plus-20261208T000000Z.raol-snap.tar.gz --target-dir ./restored
