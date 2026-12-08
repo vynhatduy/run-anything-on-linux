@@ -7,6 +7,10 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 ## [Unreleased]
 
 ### Added
+- **Milestone 4 — Ephemeral Secure Lifecycle Orchestrator**:
+  - `src/raol/core/errors.py`: `LifecycleExecutionError(RuntimeError)` (tuyệt đối không chứa passphrase) và `LifecycleTeardownError(RuntimeError)` lưu `errors: tuple[tuple[str, Exception], ...]`.
+  - `src/raol/core/lifecycle.py` & `src/raol/core/__init__.py`: `LifecycleResult` (`@dataclass(frozen=True, slots=True)`) và `SecureLifecycleManager` điều phối 6 Protocol (`luks`, `mount`, `firewall`, `hypervisor`, `runtime`, `cleanup`), zeroize `passphrase` ngay sau `open_volume`, gắn `SIGINT`/`SIGTERM` handler tạm trên main thread và khôi phục trong `finally`, thực thi reverse teardown không ngắt quãng (`runtime.terminate` → `hypervisor.stop` → `firewall.remove` → `drop_page_caches` → `unmount` → `close_volume` → `zeroize_buffer`).
+  - `tests/unit/test_lifecycle_manager.py`: Bộ unit test TDD dùng Fake/Spy adapters kiểm chứng happy path (`KVM_WINAPPS`, `WINE_BOTTLES`, `PROTON_LUTRIS`), partial rollback, non-short-circuiting teardown, `KeyboardInterrupt` khôi phục signal handler và không rò rỉ passphrase.
 - **Milestone 3 — LUKS Adapter, Command Runner & RAM Zeroization**:
   - `src/raol/adapters/errors.py` & `src/raol/adapters/command.py`: `AdapterExecutionError(RuntimeError)`, `CommandResult`, `CommandRunnerProtocol` và `SubprocessCommandRunner` (`shell=False`, `capture_output=True`, `check=False`, không rò rỉ dữ liệu nhạy cảm).
   - `src/raol/adapters/luks.py`: `CryptsetupLuksAdapter` tuân thủ `LuksAdapterProtocol` (`open_volume`, `close_volume`) truyền khóa `bytearray` qua `stdin` `--key-file=-` và kiểm tra biên `mapper_name`.
@@ -30,6 +34,7 @@ Tất cả các thay đổi đáng chú ý của dự án `run-anything-on-linux
 - File `CHANGELOG.md` và `CHANGELOG.en.md` để lưu vết toàn bộ thay đổi.
 
 ### Changed
+- Cập nhật đồng bộ `docs/vi/architecture.md` và `docs/en/architecture.md` bổ sung chi tiết `SecureLifecycleManager` và error types của Milestone 4.
 - Cập nhật `src/raol/core/protocols.py` (`LuksAdapterProtocol.open_volume`/`close_volume` và `CleanupAdapterProtocol.zeroize_buffer`/`drop_page_caches`) cùng `docs/vi/architecture.md` và `docs/en/architecture.md` cho Milestone 3.
 - Cập nhật đồng bộ `docs/vi/architecture.md` và `docs/en/architecture.md` bổ sung chi tiết các generator của Milestone 2.
 - Cập nhật đồng bộ `docs/vi/architecture.md` và `docs/en/architecture.md` bổ sung chi tiết domain models và system protocols của Milestone 1.
